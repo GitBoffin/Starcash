@@ -1,0 +1,266 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="theme-color" content="#0B3D2A">
+<title>Buy and sell Telegram Stars in Naira | StarCash</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Bricolage+Grotesque:opsz,wght@12..96,600;12..96,800&family=Figtree:wght@400;500;600;700&display=swap">
+<style>
+:root{--forest:#0B3D2A;--green:#0F6B45;--ink:#12241B;--muted:#55655C;--paper:#F5F6EF;--tint:#E8F1E4;--line:#D9E0D2;--gold:#F5B83D;--white:#fff;--red:#B3261E;
+--display:"Bricolage Grotesque",Georgia,serif;--body:"Figtree",system-ui,-apple-system,"Segoe UI",sans-serif}
+*{box-sizing:border-box}
+html{scroll-behavior:smooth;scroll-padding-top:16px}
+body{margin:0;background:var(--paper);color:var(--ink);font:400 1.0625rem/1.55 var(--body);-webkit-text-size-adjust:100%}
+a{color:inherit}
+h1,h2,h3{font-family:var(--display);line-height:1.08;margin:0;letter-spacing:-.02em}
+p{margin:0}
+.wrap{max-width:1120px;margin:0 auto;padding:0 20px}
+:focus-visible{outline:3px solid var(--gold);outline-offset:2px}
+
+/* hero */
+.hero{background:var(--forest) url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='120' height='120' viewBox='0 0 120 120'%3E%3Cpath d='M60 18l6.5 16.5 17.5 1.2-13.5 11.3 4.3 17L60 55.5 45.2 64l4.3-17L36 35.7l17.5-1.2z' fill='none' stroke='%23F5B83D' stroke-opacity='.13' stroke-width='1.5'/%3E%3C/svg%3E");color:var(--white);padding-bottom:56px}
+.top{display:flex;align-items:center;justify-content:space-between;padding:18px 0}
+.brand{display:flex;align-items:center;gap:10px;text-decoration:none;font:800 1.35rem var(--display);letter-spacing:-.02em}
+.brand svg{width:30px;height:30px;flex:none}
+.top nav{display:flex;align-items:center;gap:22px;font-weight:500;font-size:.97rem}
+.top nav a{text-decoration:none;opacity:.85}
+.top nav a:hover{opacity:1}
+.top nav .btn-gold{opacity:1}
+.btn-gold{display:inline-block;background:var(--gold);color:var(--forest);font-weight:700;text-decoration:none;padding:11px 20px;border-radius:999px}
+.btn-gold:hover{background:#FFC95E}
+.lead{display:grid;gap:32px;padding-top:28px}
+.pitch h1{font-size:clamp(2.35rem,8.5vw,4.1rem);font-weight:800;max-width:14ch}
+.pitch p{margin-top:18px;max-width:34rem;color:#CFE0D4;font-size:1.12rem}
+.facts{list-style:none;padding:0;margin:24px 0 0;display:flex;flex-wrap:wrap;gap:10px 22px;font-weight:600;font-size:.95rem}
+.facts li{display:flex;align-items:center;gap:8px}
+.facts li:before{content:"";width:14px;height:14px;background:var(--gold);clip-path:polygon(50% 0,62% 36%,100% 38%,70% 60%,80% 100%,50% 76%,20% 100%,30% 60%,0 38%,38% 36%)}
+
+/* calculator */
+.calc{background:var(--white);color:var(--ink);border-radius:22px;padding:20px;box-shadow:0 24px 60px -24px rgba(0,0,0,.55)}
+.tabs{display:grid;grid-template-columns:repeat(3,1fr);gap:4px;background:var(--tint);padding:4px;border-radius:14px;margin-bottom:18px}
+.tabs button{font:600 .98rem var(--body);border:0;background:transparent;color:var(--ink);padding:12px 6px;border-radius:11px;cursor:pointer;transition:background .15s,color .15s}
+.tabs button[aria-pressed=true]{background:var(--forest);color:var(--white)}
+form[hidden]{display:none}
+label{display:block;font-weight:600;font-size:.93rem;margin-bottom:14px}
+input,select{display:block;width:100%;margin-top:6px;padding:0 14px;height:52px;font:500 1rem var(--body);color:var(--ink);background:var(--white);border:1.5px solid var(--line);border-radius:12px;appearance:none;-webkit-appearance:none}
+select{background:var(--white) url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='14' height='9'%3E%3Cpath d='M1 1l6 6 6-6' fill='none' stroke='%2312241B' stroke-width='2'/%3E%3C/svg%3E") no-repeat right 16px center}
+input:focus,select:focus{outline:none;border-color:var(--green);box-shadow:0 0 0 3px rgba(15,107,69,.2)}
+::placeholder{color:#8A978F}
+.packs{display:grid;grid-template-columns:repeat(4,1fr);gap:8px;margin:-4px 0 18px}
+.packs button{font:600 .95rem var(--body);height:42px;border:1.5px solid var(--line);background:var(--white);color:var(--ink);border-radius:10px;cursor:pointer}
+.packs button.on{background:var(--gold);border-color:var(--gold);color:var(--forest)}
+.total{display:flex;align-items:baseline;justify-content:space-between;gap:12px;background:var(--tint);border-radius:14px;padding:16px 18px;margin-bottom:14px;border:1.5px dashed #9DBBA6}
+.total span,.total{font-weight:600}
+.total b{font:800 1.9rem var(--display);letter-spacing:-.02em;color:var(--forest)}
+.go{display:block;width:100%;height:56px;border:0;border-radius:14px;background:var(--green);color:var(--white);font:700 1.05rem var(--body);cursor:pointer;transition:background .15s}
+.go:hover:not(:disabled){background:var(--forest)}
+.go:disabled{background:#B9C6BD;cursor:not-allowed}
+.small{font-size:.88rem;color:var(--muted)}
+.center{text-align:center;margin-top:12px}
+.alert,.notice{border-radius:12px;padding:12px 14px;margin:0 0 16px;font-weight:500;font-size:.95rem}
+.alert{background:#FDECEA;color:var(--red)}
+.notice{background:var(--tint);color:var(--forest)}
+
+/* sections */
+.block{padding:64px 0}
+.block h2,.help h2{font-size:clamp(1.8rem,5vw,2.6rem);font-weight:800;max-width:18ch}
+.lede{margin-top:10px;color:var(--muted);max-width:34rem}
+.services{margin-top:28px;border-top:1.5px solid var(--ink)}
+.services a{display:grid;grid-template-columns:auto 1fr;gap:4px 18px;padding:22px 0;border-bottom:1px solid var(--line);text-decoration:none;align-items:start}
+.services a:hover h3{color:var(--green)}
+.services .ico{grid-row:span 2;width:46px;height:46px;border-radius:14px;background:var(--tint);display:grid;place-items:center;color:var(--forest)}
+.services svg{width:24px;height:24px}
+.services h3{font-size:1.35rem;font-weight:800;transition:color .15s}
+.services p{color:var(--muted)}
+.steps{list-style:none;padding:0;margin:32px 0 0;display:grid;gap:0}
+.steps li{position:relative;padding:0 0 30px 62px}
+.steps li:before{content:"";position:absolute;left:19px;top:42px;bottom:2px;width:2px;background:var(--line)}
+.steps li:last-child:before{display:none}
+.steps b{position:absolute;left:0;top:0;width:40px;height:40px;border-radius:50%;background:var(--forest);color:var(--gold);display:grid;place-items:center;font:800 1.15rem var(--display)}
+.steps h3{font-size:1.25rem;font-weight:800;padding-top:6px}
+.steps p{margin-top:6px;color:var(--muted);max-width:28rem}
+.white{background:var(--white)}
+.faq details{border-bottom:1px solid var(--line)}
+.faq details:first-of-type{border-top:1.5px solid var(--ink);margin-top:26px}
+.faq summary{cursor:pointer;list-style:none;display:flex;justify-content:space-between;gap:16px;padding:20px 0;font-weight:700;font-size:1.08rem}
+.faq summary::-webkit-details-marker{display:none}
+.faq summary:after{content:"+";font:600 1.6rem/1 var(--body);color:var(--green)}
+.faq details[open] summary:after{content:"\2212"}
+.faq details p{padding:0 0 20px;color:var(--muted);max-width:40rem}
+.help{background:var(--forest);color:var(--white);padding:56px 0 40px}
+.help p{margin-top:16px}
+.help .btn-gold[hidden]{display:none}
+.fine{color:#9FB8A8;font-size:.88rem;margin-top:36px!important}
+
+@media(min-width:760px){
+  .wrap{padding:0 32px}
+  .lead{grid-template-columns:1.05fr .95fr;gap:56px;align-items:center;padding-top:48px}
+  .calc{padding:26px}
+  .services{display:grid;grid-template-columns:repeat(3,1fr);border-top:0;gap:20px}
+  .services a{display:block;border:1.5px solid var(--line);border-radius:20px;padding:26px;background:var(--white)}
+  .services a:hover{border-color:var(--green)}
+  .services .ico{margin-bottom:18px}
+  .steps{grid-template-columns:repeat(3,1fr);gap:28px}
+  .steps li{padding:64px 0 0}
+  .steps li:before{left:52px;right:-14px;top:19px;bottom:auto;width:auto;height:2px}
+  .steps h3{padding-top:0}
+}
+@media(max-width:759px){.top nav a:not(.btn-gold){display:none}}
+@media(prefers-reduced-motion:reduce){html{scroll-behavior:auto}*{transition:none!important}}
+</style>
+<script src="/app.js"></script>
+</head>
+<body>
+<div class="hero">
+<div class="wrap">
+<header class="top">
+  <a class="brand" href="/"><svg viewBox="0 0 32 32" aria-hidden="true"><circle cx="16" cy="16" r="16" fill="#F5B83D"/><path d="M16 6l2.9 6.4 7 .6-5.3 4.6 1.6 6.8L16 20.8 9.8 24.4l1.6-6.8L6.1 13l7-.6z" fill="#0B3D2A"/></svg><span data-site>StarCash</span></a>
+  <nav><a href="#services">Services</a><a href="#how">How it works</a><a href="#faq">FAQ</a><a class="btn-gold" href="#buy">Get Stars</a></nav>
+</header>
+<section class="lead">
+  <div class="pitch">
+    <h1>Telegram Stars, paid for in Naira.</h1>
+    <p>Buy Stars, sell Stars or get Premium by bank transfer. You see the exact price before you pay, and you do not need an account.</p>
+    <ul class="facts"><li>Bank transfer</li><li>Live order tracking</li><li>Username only</li></ul>
+  </div>
+  <div class="calc" id="calc">
+    <div class="tabs">
+      <button type="button" data-tab="buy" aria-pressed="true">Buy Stars</button>
+      <button type="button" data-tab="sell" aria-pressed="false">Sell Stars</button>
+      <button type="button" data-tab="premium" aria-pressed="false">Premium</button>
+    </div>
+    <p id="message" role="status" hidden></p>
+    <form id="buy" data-kind="stars">
+      <label>Telegram username<input name="username" placeholder="@username" autocapitalize="none" autocomplete="off" required></label>
+      <label>Number of Stars<input name="stars" type="number" inputmode="numeric" min="50" max="100000" value="100" required></label>
+      <div class="packs"><button type="button">50</button><button type="button">100</button><button type="button">500</button><button type="button">1000</button></div>
+      <p class="total"><span>You pay</span><b id="buy-total">...</b></p>
+      <button class="go" disabled>Continue to payment</button>
+      <p class="small center">Rate: <span id="buy-rate">...</span> per Star. The exact amount is shown before you pay.</p>
+    </form>
+    <form id="sell" data-kind="sell" hidden>
+      <label>Your Telegram username<input name="username" placeholder="@username" autocapitalize="none" autocomplete="off" required></label>
+      <label>Number of Stars<input name="stars" type="number" inputmode="numeric" min="50" max="1000000" value="100" required></label>
+      <div class="packs"><button type="button">50</button><button type="button">100</button><button type="button">500</button><button type="button">1000</button></div>
+      <label>Bank name<input name="bankName" maxlength="60" required></label>
+      <label>Account number<input name="accountNumber" inputmode="numeric" pattern="\d{10}" maxlength="10" required></label>
+      <label>Account name<input name="accountName" maxlength="100" required></label>
+      <p class="total"><span>You receive</span><b id="sell-total">...</b></p>
+      <button class="go" disabled>Create sell order</button>
+      <p class="small center">Rate: <span id="sell-rate">...</span> per Star. The exact amount is shown before you send Stars.</p>
+    </form>
+    <form id="premium" data-kind="premium" hidden>
+      <label>Telegram username<input name="username" placeholder="@username" autocapitalize="none" autocomplete="off" required></label>
+      <label>Plan<select name="months" id="plans"></select></label>
+      <button class="go" disabled>Continue to payment</button>
+      <p class="small center">The exact amount is shown before you pay.</p>
+    </form>
+  </div>
+</section>
+</div>
+</div>
+
+<section class="wrap block" id="services">
+  <h2>Three ways to use StarCash</h2>
+  <div class="services">
+    <a href="#buy"><span class="ico"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 3l2.6 5.6 6.1.6-4.6 4 1.4 6L12 16.2 6.5 19.2l1.4-6-4.6-4 6.1-.6z"/></svg></span><h3>Buy Stars</h3><p>Enter a username and amount, check the price, then pay by bank transfer.</p></a>
+    <a href="#sell"><span class="ico"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="6" width="18" height="12" rx="2"/><circle cx="12" cy="12" r="2.5"/><path d="M6 9v.01M18 15v.01"/></svg></span><h3>Sell Stars</h3><p>Send your Stars, we verify the transfer and pay Naira to your bank account.</p></a>
+    <a href="#premium"><span class="ico"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M3 8l4.5 4L12 5l4.5 7L21 8l-2 11H5z"/></svg></span><h3>Telegram Premium</h3><p>Pick a 3, 6 or 12 month plan for any Telegram username.</p></a>
+  </div>
+</section>
+
+<section class="white" id="how">
+  <div class="wrap block">
+    <h2>How an order works</h2>
+    <ol class="steps">
+      <li><b>1</b><h3>Enter your details</h3><p>Type your Telegram username. No account needed.</p></li>
+      <li><b>2</b><h3>Choose your amount</h3><p>Pick buy, sell or Premium and review the final price.</p></li>
+      <li><b>3</b><h3>Confirm and track</h3><p>Follow the payment steps. Your private order page shows every status change.</p></li>
+    </ol>
+  </div>
+</section>
+
+<section class="wrap block faq" id="faq">
+  <h2>Questions</h2>
+  <details><summary>What are Telegram Stars?</summary><p>Stars are Telegram's in-app currency for digital goods and services.</p></details>
+  <details><summary>How long does delivery take?</summary><p>We send your order after we confirm your payment. Your order page shows the progress.</p></details>
+  <details><summary>How can I pay or get paid?</summary><p>By bank transfer in Naira. If you sell Stars, we pay the bank account you enter.</p></details>
+  <details><summary>What if my order fails?</summary><p>Message us on Telegram with your order number.</p></details>
+</section>
+
+<footer class="help">
+  <div class="wrap">
+    <h2>Need help with an order?</h2>
+    <p><a class="btn-gold" id="support" hidden>Message us on Telegram</a></p>
+    <p class="fine"><span data-site>StarCash</span> is an independent service and is not affiliated with Telegram.</p>
+  </div>
+</footer>
+<script>
+const TABS = ['buy', 'sell', 'premium'];
+function openTab(name) {
+  TABS.forEach((t) => {
+    document.getElementById(t).hidden = t !== name;
+    document.querySelector('[data-tab=' + t + ']').setAttribute('aria-pressed', String(t === name));
+  });
+  say('');
+}
+document.querySelectorAll('[data-tab]').forEach((b) => { b.onclick = () => openTab(b.dataset.tab); });
+// Links such as #sell open that tab.
+function fromLink(hash) {
+  const name = hash.slice(1);
+  if (!TABS.includes(name)) return false;
+  openTab(name);
+  document.getElementById('calc').scrollIntoView();
+  return true;
+}
+document.querySelectorAll('a[href^="#"]').forEach((a) => a.addEventListener('click', (e) => { if (fromLink(a.getAttribute('href'))) e.preventDefault(); }));
+window.addEventListener('hashchange', () => fromLink(location.hash));
+fromLink(location.hash);
+
+document.querySelectorAll('.packs button').forEach((b) => {
+  b.textContent = Number(b.textContent).toLocaleString('en-NG');
+  b.onclick = () => {
+    const input = b.closest('form').elements.stars;
+    input.value = b.textContent.replace(/,/g, '');
+    input.dispatchEvent(new Event('input'));
+  };
+});
+document.querySelectorAll('form input[name=stars]').forEach((input) => {
+  const mark = () => input.closest('form').querySelectorAll('.packs button').forEach((b) => b.classList.toggle('on', b.textContent.replace(/,/g, '') === input.value));
+  input.addEventListener('input', mark); mark();
+});
+shopConfig().then((c) => {
+  const shown = (price) => (price === null ? 'Unavailable' : money(price));
+  [['buy', c.prices.buy], ['sell', c.prices.sell]].forEach(([id, rate]) => {
+    const rateBox = document.getElementById(id + '-rate');
+    rateBox.textContent = shown(rate);
+    if (rate === null) rateBox.parentElement.hidden = true;
+    const input = document.querySelector('#' + id + ' input[name=stars]');
+    const show = () => { document.getElementById(id + '-total').textContent = shown(rate === null ? null : Math.max(0, parseInt(input.value, 10) || 0) * rate); };
+    input.addEventListener('input', show); show();
+  });
+  for (const months of [3, 6, 12]) {
+    const price = c.prices['p' + months];
+    document.getElementById('plans').append(el('option', { value: months }, months + ' months' + (price === null ? '' : ': ' + money(price))));
+  }
+  if (!c.ready) { say('Orders are temporarily unavailable. Please check back shortly.', true); return; }
+  document.querySelectorAll('button.go').forEach((b) => { b.disabled = false; });
+}).catch((e) => say(e.message, true));
+
+document.querySelectorAll('form[data-kind]').forEach((form) => {
+  form.addEventListener('submit', (event) => {
+    event.preventDefault();
+    say('');
+    busy(form.querySelector('button.go'), async () => {
+      const data = Object.fromEntries(new FormData(form));
+      const result = await api('create', { ...data, kind: form.dataset.kind });
+      location.href = '/order.html#' + result.token;
+    });
+  });
+});
+</script>
+</body>
+</html>
