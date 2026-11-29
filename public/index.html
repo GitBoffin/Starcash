@@ -1,0 +1,158 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Buy and sell Telegram Stars | StarCash</title>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Space+Grotesk:wght@500;700&family=Inter:wght@400;500;600&display=swap">
+<link rel="stylesheet" href="/style.css">
+<script src="/app.js"></script>
+</head>
+<body>
+<div class="night">
+<header class="top">
+  <a class="brand" href="/" data-site>StarCash</a>
+  <nav><a href="#services">Services</a><a href="#how">How it works</a><a href="#faq">FAQ</a><a class="pill" href="#buy">Get Stars</a></nav>
+</header>
+<section class="wrap lead">
+  <div class="pitch">
+    <h1>Buy and sell Telegram Stars in <span>Naira.</span></h1>
+    <p>See the price before you pay. Choose your amount, confirm your Telegram username and track every order.</p>
+    <div class="cta"><a class="pill big-pill" href="#buy">Get Stars</a><a class="ghost" href="#how">See how it works</a></div>
+  </div>
+  <div class="card calc" id="calc">
+    <div class="tabs">
+      <button type="button" data-tab="buy" aria-pressed="true">Buy Stars</button>
+      <button type="button" data-tab="sell" aria-pressed="false">Sell Stars</button>
+      <button type="button" data-tab="premium" aria-pressed="false">Premium</button>
+    </div>
+    <p id="message" role="status" hidden></p>
+    <form id="buy" data-kind="stars">
+      <label>Telegram username<input name="username" placeholder="@username" required></label>
+      <label>Number of Stars<input name="stars" type="number" inputmode="numeric" min="50" max="100000" value="100" required></label>
+      <div class="packs"><button type="button">50</button><button type="button">100</button><button type="button">500</button><button type="button">1000</button></div>
+      <p class="total">You pay <b id="buy-total">...</b></p>
+      <button class="go" disabled>Continue to payment</button>
+      <p class="small center">Rate: <span id="buy-rate">...</span> per Star. The exact amount is shown before you pay.</p>
+    </form>
+    <form id="sell" data-kind="sell" hidden>
+      <label>Your Telegram username<input name="username" placeholder="@username" required></label>
+      <label>Number of Stars<input name="stars" type="number" inputmode="numeric" min="50" max="1000000" value="100" required></label>
+      <div class="packs"><button type="button">50</button><button type="button">100</button><button type="button">500</button><button type="button">1000</button></div>
+      <label>Bank name<input name="bankName" maxlength="60" required></label>
+      <label>Account number<input name="accountNumber" inputmode="numeric" pattern="\d{10}" maxlength="10" required></label>
+      <label>Account name<input name="accountName" maxlength="100" required></label>
+      <p class="total">You receive <b id="sell-total">...</b></p>
+      <button class="go" disabled>Create sell order</button>
+      <p class="small center">Rate: <span id="sell-rate">...</span> per Star. The exact amount is shown before you send Stars.</p>
+    </form>
+    <form id="premium" data-kind="premium" hidden>
+      <label>Telegram username<input name="username" placeholder="@username" required></label>
+      <label>Plan<select name="months" id="plans"></select></label>
+      <button class="go" disabled>Continue to payment</button>
+      <p class="small center">The exact amount is shown before you pay.</p>
+    </form>
+  </div>
+</section>
+</div>
+
+<section class="wrap block" id="services">
+  <h2>Everything in one place</h2>
+  <div class="grid">
+    <a class="tile gold" href="#buy"><h3>Buy Stars</h3><p>Enter a username and amount, check the price, then pay.</p></a>
+    <a class="tile" href="#sell"><h3>Sell Stars</h3><p>Send your Stars, verify the transfer and get paid to your bank.</p></a>
+    <a class="tile" href="#premium"><h3>Telegram Premium</h3><p>Choose a 3, 6 or 12 month plan for any username.</p></a>
+    <div class="tile"><h3>Order tracking</h3><p>Every order has its own private page showing its status.</p></div>
+  </div>
+</section>
+
+<section class="white" id="how">
+  <div class="wrap block">
+    <h2>Three steps</h2>
+    <ol class="grid steps">
+      <li><b>1</b><h3>Enter your details</h3><p>Type your Telegram username. No account needed.</p></li>
+      <li><b>2</b><h3>Choose your amount</h3><p>Pick buy, sell or Premium and review the final price.</p></li>
+      <li><b>3</b><h3>Confirm and track</h3><p>Follow the payment steps and watch your order status.</p></li>
+    </ol>
+  </div>
+</section>
+
+<section class="wrap block faq" id="faq">
+  <h2>Questions</h2>
+  <details><summary>What are Telegram Stars?</summary><p>Stars are Telegram's in-app currency for digital goods and services.</p></details>
+  <details><summary>How long does delivery take?</summary><p>We send your order after we confirm your payment. Your order page shows the progress.</p></details>
+  <details><summary>How can I pay or get paid?</summary><p>By bank transfer in Naira. If you sell Stars, we pay the bank account you enter.</p></details>
+  <details><summary>What if my order fails?</summary><p>Message us on Telegram with your order number.</p></details>
+</section>
+
+<footer class="night help">
+  <div class="wrap">
+    <h2>Need help with an order?</h2>
+    <p><a id="support" hidden>Message us on Telegram</a></p>
+    <p class="fine"><span data-site>StarCash</span> is an independent service and is not affiliated with Telegram.</p>
+  </div>
+</footer>
+<script>
+const TABS = ['buy', 'sell', 'premium'];
+function openTab(name) {
+  TABS.forEach((t) => {
+    document.getElementById(t).hidden = t !== name;
+    document.querySelector('[data-tab=' + t + ']').setAttribute('aria-pressed', String(t === name));
+  });
+  say('');
+}
+document.querySelectorAll('[data-tab]').forEach((b) => { b.onclick = () => openTab(b.dataset.tab); });
+// Links such as #sell open that tab.
+function fromLink(hash) {
+  const name = hash.slice(1);
+  if (!TABS.includes(name)) return false;
+  openTab(name);
+  document.getElementById('calc').scrollIntoView();
+  return true;
+}
+document.querySelectorAll('a[href^="#"]').forEach((a) => a.addEventListener('click', (e) => { if (fromLink(a.getAttribute('href'))) e.preventDefault(); }));
+window.addEventListener('hashchange', () => fromLink(location.hash));
+fromLink(location.hash);
+
+document.querySelectorAll('.packs button').forEach((b) => {
+  b.textContent = Number(b.textContent).toLocaleString('en-NG');
+  b.onclick = () => {
+    const input = b.closest('form').elements.stars;
+    input.value = b.textContent.replace(/,/g, '');
+    input.dispatchEvent(new Event('input'));
+  };
+});
+document.querySelectorAll('form input[name=stars]').forEach((input) => {
+  const mark = () => input.closest('form').querySelectorAll('.packs button').forEach((b) => b.classList.toggle('on', b.textContent.replace(/,/g, '') === input.value));
+  input.addEventListener('input', mark); mark();
+});
+shopConfig().then((c) => {
+  const shown = (price) => (price === null ? 'on next page' : money(price));
+  [['buy', c.prices.buy], ['sell', c.prices.sell]].forEach(([id, rate]) => {
+    document.getElementById(id + '-rate').textContent = shown(rate);
+    const input = document.querySelector('#' + id + ' input[name=stars]');
+    const show = () => { document.getElementById(id + '-total').textContent = shown(rate === null ? null : Math.max(0, parseInt(input.value, 10) || 0) * rate); };
+    input.addEventListener('input', show); show();
+  });
+  for (const months of [3, 6, 12]) {
+    const price = c.prices['p' + months];
+    document.getElementById('plans').append(el('option', { value: months }, months + ' months' + (price === null ? '' : ': ' + money(price))));
+  }
+  if (!c.ready) { say('Setup needed: add your API key in Vercel and your bank details on the admin page.', true); return; }
+  document.querySelectorAll('button.go').forEach((b) => { b.disabled = false; });
+}).catch((e) => say(e.message, true));
+
+document.querySelectorAll('form[data-kind]').forEach((form) => {
+  form.addEventListener('submit', (event) => {
+    event.preventDefault();
+    say('');
+    busy(form.querySelector('button.go'), async () => {
+      const data = Object.fromEntries(new FormData(form));
+      const result = await api('create', { ...data, kind: form.dataset.kind });
+      location.href = '/order.html#' + result.token;
+    });
+  });
+});
+</script>
+</body>
+</html>
