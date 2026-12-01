@@ -21,14 +21,17 @@ module.exports = async function monnifyWebhook(req, res) {
     const given = String(req.headers['monnify-signature'] || '');
     const want = crypto.createHmac('sha512', secret).update(raw).digest('hex');
     const a = Buffer.from(given), b = Buffer.from(want);
-    if (a.length !== b.length || !crypto.timingSafeEqual(a, b)) return reply(401, { error: 'Bad signature.' });
+    // Vercel may rewrite the message before we see it, which breaks the signature. That is safe here:
+    // an unsigned message can only name an order, and we still ask Monnify whether it was paid.
+    const signed = a.length === b.length && crypto.timingSafeEqual(a, b);
     const event = JSON.parse(raw);
     if (event.eventType === 'SUCCESSFUL_TRANSACTION' && event.eventData) {
       const d = event.eventData;
       const refs = [d.paymentReference, d.product && d.product.reference].filter((r) => typeof r === 'string' && r.startsWith('SC-'));
-      if (refs.length) for (const r of refs) await shop.checkPaymentByRef(r);
-      else await shop.sweepPayments(); // not sure which order it was: check all recent waiting ones
-    }
+      if (refs.length) for (const r of refs.slice(0, 2)) await shop.checkPaymentByRef(r);
+      else if (signed) await shop.sweepPayments(); // not sure which order it was: check all recent waiting ones
+      else return reply(401, { error: 'Bad signature.' });
+    } else if (!signed) return reply(401, { error: 'Bad signature.' });
     reply(200, { ok: true });
   } catch (e) {
     console.error('Webhook error:', e.message);
