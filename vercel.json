@@ -1,5 +1,5 @@
 {
-  "functions": { "api/shop.js": { "maxDuration": 200 } },
+  "functions": { "api/shop.js": { "maxDuration": 200 }, "api/monnify.js": { "maxDuration": 120 }, "api/sweep.js": { "maxDuration": 120 } },
   "headers": [
     {
       "source": "/(.*)",
