@@ -370,6 +370,21 @@ select option{background:#141D3A;color:#fff}
 .acctname.ok:before{content:"\2713  ";color:#2BC27D}
 .acctname.bad{color:var(--red);font-weight:600}
 .acctname.wait{color:var(--muted);font-weight:500}
+.sellsteps{display:flex;gap:6px;margin:0 0 14px}
+.sellsteps span{flex:1;text-align:center;font:600 .75rem var(--body);padding:8px 4px;border-radius:999px;background:var(--tint);color:var(--muted)}
+.sellsteps span.on{background:var(--gold);color:#241800}
+.sellsum{display:flex;justify-content:space-between;align-items:center;gap:10px;padding:12px 14px;border-radius:14px;background:var(--tint);margin:0 0 14px;font-weight:600;font-size:.88rem}
+.sellsum b{font:800 1.3rem var(--display);letter-spacing:-.02em}
+.linkbtn{display:block;margin:10px auto 0;background:none;border:0;color:var(--muted);font:600 .85rem var(--body);cursor:pointer;padding:6px 12px}
+.ucard{display:flex;align-items:center;gap:12px;margin:-2px 0 12px;padding:10px 12px;border-radius:14px;background:var(--tint);border:1px solid var(--line)}
+.ucard .av{flex:none;width:40px;height:40px;border-radius:50%;display:grid;place-items:center;background:linear-gradient(135deg,#7a4dff,#3f2bd1);color:#fff;font:800 1rem var(--body)}
+.ucard .un{min-width:0;flex:1}
+.ucard .un b{display:block;font-size:.95rem;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.ucard .un span{color:var(--muted);font-size:.8rem}
+.ucard .vf{flex:none;font:700 .72rem var(--body);color:#2BC27D;background:rgba(43,194,125,.16);padding:4px 9px;border-radius:999px}
+.ucard.wait,.ucard.bad{display:block;font-size:.85rem;font-weight:600}
+.ucard.wait{color:var(--muted);font-weight:500}
+.ucard.bad{color:var(--red)}
 /* ---------- Bottom navigation: flush bar, curved notch around the star, gold top marker on the active tab ---------- */
 .dock{left:0;right:0;bottom:0;border-radius:0;display:grid;grid-template-columns:1fr 1fr 84px 1fr 1fr;align-items:stretch;padding:0 6px env(safe-area-inset-bottom,0px);background:none;border:0;box-shadow:none;-webkit-backdrop-filter:none;backdrop-filter:none}
 .dock::before{content:"";position:absolute;inset:0;z-index:-1;background:#0D1530;border-top:1px solid rgba(255,255,255,.09);-webkit-mask:radial-gradient(circle 40px at 50% 0,transparent 39px,#000 40px);mask:radial-gradient(circle 40px at 50% 0,transparent 39px,#000 40px)}
@@ -449,15 +464,28 @@ body{padding-bottom:calc(80px + env(safe-area-inset-bottom,0px))}
           <p class="small center">Rate: <span id="buy-rate">...</span> per Star. The exact amount is shown before you pay.</p>
         </form>
         <form id="sell" data-kind="sell" hidden>
-          <label>Your Telegram username<input name="username" placeholder="@username" autocapitalize="none" autocomplete="off" required></label>
-          <label>Number of Stars<input name="stars" type="number" inputmode="numeric" min="50" max="1000000" value="100" required></label>
-          <div class="packs"><button type="button">50</button><button type="button">100</button><button type="button">500</button><button type="button">1000</button></div>
-          <label>Bank name<input name="bankName" maxlength="60" required></label>
-          <label>Account number<input name="accountNumber" inputmode="numeric" pattern="\d{10}" maxlength="10" required></label>
-          <label>Account name<input name="accountName" maxlength="100" required></label>
-          <p class="total"><span>You receive</span><b id="sell-total">...</b></p>
-          <button class="go" disabled>Create sell order</button>
-          <p class="small center">Rate: <span id="sell-rate">...</span> per Star. The exact amount is shown before you send Stars.</p>
+          <div class="sellsteps" id="sell-steps"><span class="on">1. Amount</span><span>2. Payout</span></div>
+          <div id="sell-s1">
+            <label>Your Telegram username<input name="username" placeholder="@username" autocapitalize="none" autocomplete="off" required></label>
+            <label>Number of Stars<input name="stars" type="number" inputmode="numeric" min="50" max="1000000" value="100" required></label>
+            <div class="packs"><button type="button">50</button><button type="button">100</button><button type="button">500</button><button type="button">1000</button></div>
+            <p class="total"><span>You receive</span><b id="sell-total">...</b></p>
+            <button class="go" type="button" id="sell-next" disabled>Continue</button>
+            <p class="small center">Rate: <span id="sell-rate">...</span> per Star. The exact amount is shown before you send Stars.</p>
+          </div>
+          <div id="sell-s2" hidden>
+            <div class="sellsum"><span id="sell-sum-label">You receive</span><b id="sell-sum-total"></b></div>
+            <div class="bankpick" id="sell-bankpick">
+              <label>Bank<input name="bankSearch" type="text" autocomplete="off" placeholder="Search your bank, for example Opay"></label>
+              <ul class="banklist" id="sell-banklist" role="listbox" aria-label="Banks" hidden></ul>
+            </div>
+            <input type="hidden" name="bankCode"><input type="hidden" name="bankName"><input type="hidden" name="accountName">
+            <label>Account number<input name="accountNumber" type="text" inputmode="numeric" maxlength="10" autocomplete="off" placeholder="10 digits"></label>
+            <label id="sell-manual" hidden>Account name<input name="accountNameManual" maxlength="100" autocomplete="off"></label>
+            <div class="acctname" id="sell-acctname" aria-live="polite" hidden></div>
+            <button class="go" disabled>Create sell order</button>
+            <button type="button" class="linkbtn" id="sell-back">Back</button>
+          </div>
         </form>
         <form id="premium" data-kind="premium" hidden>
           <label>Telegram username<input name="username" placeholder="@username" autocapitalize="none" autocomplete="off" required></label>
@@ -818,7 +846,7 @@ document.querySelectorAll('form[data-kind]').forEach((form) => {
   form.addEventListener('submit', (event) => {
     event.preventDefault();
     say('');
-    busy(form.querySelector('button.go'), async () => {
+    busy(form.querySelector('button.go:not([type=button])'), async () => {
       const data = Object.fromEntries(new FormData(form));
       const result = await api('create', { ...data, kind: form.dataset.kind });
       location.href = '/order.html#' + result.token;
@@ -1328,6 +1356,147 @@ document.getElementById('trackform').addEventListener('submit', e => {
   $('regform').addEventListener('submit',e=>{const er=$('regerr');
     if(pw.value!==$('regconfirm').value){e.preventDefault();e.stopImmediatePropagation();er.textContent='Passwords do not match.';er.hidden=false}else er.hidden=true},true);
   window.addEventListener('sc:page',e=>{if(e.detail==='account'){const n=$('bell-n'),c=$('me-nn');c.hidden=n.hidden;c.textContent=n.textContent}});
+})();
+</script>
+<script>
+/* ---------- Check the Telegram name before buying or gifting ---------- */
+(function () {
+  const ids = ['buy', 'premium', 'gift'];
+  const forms = ids.map((id) => document.getElementById(id));
+  const norm = (v) => v.trim().replace(/^@+/, '').toLowerCase();
+  const valid = (v) => /^[a-z][a-z0-9_]{3,31}$/.test(norm(v));
+  const states = new Map();
+  const check = {};
+  forms.forEach((f) => {
+    const input = f.elements.username;
+    const card = document.createElement('div');
+    card.className = 'ucard'; card.hidden = true; card.setAttribute('aria-live', 'polite');
+    input.closest('label').after(card);
+    const st = { ok: false, value: '', run: 0, timer: 0 };
+    states.set(f, st);
+    function show(kind, content) { card.className = 'ucard ' + kind; card.replaceChildren(...content); card.hidden = false; }
+    async function verify() {
+      const value = norm(input.value);
+      if (!valid(input.value)) { st.ok = false; card.hidden = true; return false; }
+      if (st.ok && st.value === value) return true;
+      const run = ++st.run; st.ok = false;
+      show('wait', ['Checking Telegram...']);
+      try {
+        const r = await api('verify_user', { username: input.value.trim() });
+        if (run !== st.run) return false;
+        if (!r.verified) { show('bad', [r.message || 'We could not find that username.']); return false; }
+        st.ok = true; st.value = value;
+        const av = el('span', { className: 'av' }, (r.name || r.username).replace(/^@/, '').charAt(0).toUpperCase());
+        const un = el('span', { className: 'un' }, el('b', null, r.name || 'Username accepted'), el('span', null, r.username));
+        show('', [av, un, el('span', { className: 'vf' }, 'Verified')]);
+        return true;
+      } catch (e) { if (run === st.run) show('bad', [e.message]); return false; }
+    }
+    check[f.id] = verify;
+    input.addEventListener('input', () => {
+      clearTimeout(st.timer); st.ok = false; st.run += 1; card.hidden = true;
+      if (valid(input.value)) st.timer = setTimeout(verify, 600);
+    });
+    input.addEventListener('blur', () => { if (!st.ok && valid(input.value)) verify(); });
+  });
+  // The pay button only works once the name has been checked, so a wrong username cannot be paid for.
+  document.addEventListener('submit', (e) => {
+    const st = states.get(e.target);
+    if (!st) return;
+    const now = norm(e.target.elements.username.value);
+    if (st.ok && st.value === now) return;
+    e.preventDefault(); e.stopImmediatePropagation();
+    say('Check the Telegram name that appears, then press the button again.', true);
+    check[e.target.id]().then((ok) => { if (ok) say(''); });
+  }, true);
+  // Pre-filled names (remembered username, "Buy again") are checked too.
+  const refill = () => forms.forEach((f) => { if (f.elements.username.value) f.elements.username.dispatchEvent(new Event('input')); });
+  const again = document.getElementById('againgo');
+  if (again) again.addEventListener('click', () => setTimeout(refill, 80));
+  setTimeout(refill, 600);
+})();
+
+/* ---------- Sell in two steps, with the bank picked from a list ---------- */
+(function () {
+  const f = document.getElementById('sell'), e = f.elements;
+  const $ = (id) => document.getElementById(id);
+  const list = $('sell-banklist'), nameBox = $('sell-acctname'), manual = $('sell-manual');
+  let step = 1, banks = [], verified = '', run = 0, timer = 0, manualMode = false;
+  try { banks = JSON.parse(sessionStorage.getItem('sc_banks') || '[]'); } catch (x) { banks = []; }
+
+  function showName(text, kind) { nameBox.hidden = !text; nameBox.textContent = text || ''; nameBox.className = 'acctname ' + (kind || ''); }
+  function goTo(n) {
+    step = n;
+    $('sell-s1').hidden = n !== 1; $('sell-s2').hidden = n !== 2;
+    [...$('sell-steps').children].forEach((s, i) => s.classList.toggle('on', i + 1 === n));
+    if (n === 2) { $('sell-sum-label').textContent = 'You receive for ' + Number(e.stars.value).toLocaleString('en-NG') + ' Stars'; $('sell-sum-total').textContent = $('sell-total').textContent; loadBanks().then(() => { if (!banks.length) useManual(); }); }
+    say('');
+    f.scrollIntoView({ block: 'nearest' });
+  }
+  $('sell-next').onclick = () => {
+    const user = e.username.value.trim().replace(/^@+/, ''), stars = Number(e.stars.value);
+    if (!/^[A-Za-z][A-Za-z0-9_]{3,31}$/.test(user)) return say('Enter your Telegram username, for example @yourname.', true);
+    if (!Number.isInteger(stars) || stars < 50 || stars > 1000000) return say('Enter between 50 and 1,000,000 Stars.', true);
+    goTo(2);
+  };
+  $('sell-back').onclick = () => goTo(1);
+
+  async function loadBanks() {
+    if (banks.length) return;
+    try {
+      const r = await api('banks'); banks = r.banks || [];
+      try { sessionStorage.setItem('sc_banks', JSON.stringify(banks)); } catch (x) { /* ignore */ }
+    } catch (x) { /* the manual way is used instead */ }
+  }
+  function useManual() { // the bank list could not be loaded: type the details instead
+    manualMode = true; manual.hidden = false; e.bankSearch.placeholder = 'Type your bank name';
+  }
+  function draw() {
+    const q = e.bankSearch.value.trim().toLowerCase();
+    list.replaceChildren();
+    (q ? banks.filter((b) => b.name.toLowerCase().includes(q)) : banks).slice(0, 8).forEach((b) => {
+      const li = document.createElement('li'), btn = document.createElement('button');
+      li.setAttribute('role', 'option'); btn.type = 'button'; btn.textContent = b.name; btn.onclick = () => pick(b);
+      li.append(btn); list.append(li);
+    });
+    if (!list.children.length) { const li = document.createElement('li'); li.className = 'none'; li.textContent = banks.length ? 'No bank found' : 'Loading banks...'; list.append(li); }
+    list.hidden = false;
+  }
+  function pick(b) { e.bankSearch.value = b.name; e.bankCode.value = b.code; e.bankName.value = b.name; list.hidden = true; lookup(); }
+  function lookup() {
+    clearTimeout(timer); verified = ''; e.accountName.value = ''; showName('');
+    const num = e.accountNumber.value.trim();
+    if (manualMode || !e.bankCode.value || !/^\d{10}$/.test(num)) return;
+    const mine = ++run; showName('Checking account...', 'wait');
+    timer = setTimeout(async () => {
+      try {
+        const r = await api('resolve', { bankCode: e.bankCode.value, accountNumber: num });
+        if (mine !== run) return;
+        verified = e.bankCode.value + ':' + num; e.accountName.value = r.accountName; showName(r.accountName, 'ok');
+      } catch (x) { if (mine === run) showName(x.message, 'bad'); }
+    }, 250);
+  }
+  e.bankSearch.addEventListener('focus', () => { if (manualMode) return; draw(); loadBanks().then(draw); });
+  e.bankSearch.addEventListener('input', () => { e.bankCode.value = ''; e.bankName.value = e.bankSearch.value.trim(); lookup(); if (!manualMode) draw(); });
+  e.accountNumber.addEventListener('input', () => { e.accountNumber.value = e.accountNumber.value.replace(/\D/g, '').slice(0, 10); lookup(); });
+  document.addEventListener('click', (ev) => { if (!ev.target.closest('#sell-bankpick')) list.hidden = true; });
+
+  // Enter on step 1 goes to step 2. On step 2 the details are checked before the order is created.
+  document.addEventListener('submit', (ev) => {
+    if (ev.target !== f) return;
+    const stop = (msg) => { ev.preventDefault(); ev.stopImmediatePropagation(); if (msg) say(msg, true); };
+    if (step === 1) return stop() || $('sell-next').click();
+    const num = e.accountNumber.value.trim();
+    if (!/^\d{10}$/.test(num)) return stop('The account number must be 10 digits.');
+    if (manualMode) {
+      if (!e.bankName.value.trim()) return stop('Type your bank name.');
+      if (!e.accountNameManual.value.trim()) return stop('Type the account name.');
+      e.accountName.value = e.accountNameManual.value.trim();
+      return;
+    }
+    if (!e.bankCode.value) return stop('Choose your bank from the list.');
+    if (verified !== e.bankCode.value + ':' + num) return stop('Wait for your account name to show, then try again.');
+  }, true);
 })();
 </script>
 </body>
