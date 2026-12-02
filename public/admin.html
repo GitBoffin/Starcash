@@ -1,0 +1,212 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Admin | StarCash</title>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Space+Grotesk:wght@500;700&family=Inter:wght@400;500;600&display=swap">
+<link rel="stylesheet" href="/style.css">
+<script src="/app.js"></script>
+</head>
+<body>
+<header class="top">
+  <a class="brand" href="/" data-site>StarCash</a>
+  <nav><a href="/#buy">Buy</a><a href="/#sell">Sell</a><a href="/#premium">Premium</a></nav>
+</header>
+<main>
+<p id="message" role="status" hidden></p>
+<form class="card" id="login" hidden>
+  <h2>Admin sign in</h2>
+  <label>Password<input type="password" name="password" required></label>
+  <button>Sign in</button>
+</form>
+<div id="panel" hidden>
+  <form id="settings" novalidate>
+    <section class="card">
+      <h2>Prices</h2>
+      <p>STAR RIGHT's price is what it costs or pays you. Choose how to set your own.</p>
+      <button type="button" class="plain" id="fetch">Get latest STAR RIGHT prices</button>
+      <p class="small" id="price-info"></p>
+      <div id="prices"></div>
+    </section>
+    <section class="card">
+      <h2>Shop details</h2>
+      <label>Website name<input name="siteName" maxlength="40"></label>
+      <label>Telegram support username<input name="supportTelegram" maxlength="40"></label>
+      <label>Telegram username for price checks<input name="priceUsername" maxlength="40" placeholder="@yourname"></label>
+      <label>Bank name<input name="bankName" maxlength="60"></label>
+      <label>Account number<input name="accountNumber" inputmode="numeric" maxlength="10"></label>
+      <label>Account name<input name="accountName" maxlength="100"></label>
+      <button>Save prices and details</button>
+    </section>
+  </form>
+  <form class="card" id="test">
+    <h2>Test API connection</h2>
+    <p>Asks for the price of 50 Stars. Nothing is bought.</p>
+    <label>Any real Telegram username<input name="username" required></label>
+    <button>Test</button>
+    <pre id="result" hidden></pre>
+  </form>
+  <h2>Wallet withdrawals</h2>
+  <div id="withdrawals"></div>
+  <h2>Latest orders</h2>
+  <div id="orders"></div>
+  <button type="button" class="plain" id="reload">Reload orders</button>
+  <p></p>
+  <button type="button" class="plain" id="logout">Sign out</button>
+</div>
+<script>
+const $ = (id) => document.getElementById(id);
+function show(signedIn) { $('login').hidden = signedIn; $('panel').hidden = !signedIn; }
+
+function actionBox(o, act, label, confirmText) {
+  const box = el('div', { className: 'act' });
+  const tick = el('input', { type: 'checkbox' });
+  if (confirmText) box.append(el('label', { className: 'tick' }, tick, confirmText));
+  const button = el('button', { type: 'button' }, label);
+  button.onclick = () => {
+    if (confirmText && !tick.checked) { say('Tick the confirmation box first.', true); return; }
+    busy(button, async () => {
+      const r = await api('admin_act', { id: o.id, act, confirm: tick.checked });
+      await load();
+      say(r.message);
+    });
+  };
+  box.append(button);
+  return box;
+}
+function card(o) {
+  const sell = o.type === 'sell', s = o.status;
+  const title = o.type === 'premium' ? 'Premium, ' + o.months + ' months' : (sell ? 'Sell ' : 'Buy ') + o.stars + ' Stars';
+  const c = el('section', { className: 'card' }, el('p', null, el('b', null, '#' + o.id + ' ' + title), el('br'),
+    o.username + ' · ' + o.amount, el('br'), el('strong', null, s), ' · ' + new Date(Number(o.created_at)).toLocaleString('en-NG') + (o.api_order_id ? ' · API order ' + o.api_order_id : '')));
+  if (sell) c.append(el('p', null, 'Pay to: ' + o.bank_name + ', ' + o.account_number + ', ' + o.account_name));
+  if (o.profit) c.append(el('p', { className: 'small' }, 'Your margin: ' + o.profit));
+  if (o.note) c.append(el('p', { className: 'small' }, o.note));
+  if (!sell && ['awaiting_payment', 'payment_reported'].includes(s)) {
+    c.append(actionBox(o, 'send', 'Send order', 'Money is in my bank account'), actionBox(o, 'cancel', 'Cancel', 'No money was received'));
+  }
+  if (!sell && ['review', 'sending'].includes(s) && !o.api_order_id) c.append(actionBox(o, 'send', 'Retry safely', 'Retry the same order'));
+  if (!sell && (s === 'rejected' || (s === 'review' && !o.api_order_id))) c.append(actionBox(o, 'reset', 'Start a new attempt', 'I checked STAR RIGHT: nothing was bought'));
+  if (o.api_order_id && ['pending', 'review', 'awaiting_stars', 'verifying', 'failed', 'sending'].includes(s)) c.append(actionBox(o, 'check', 'Check status'));
+  if (sell && s === 'to_pay') c.append(actionBox(o, 'paid', 'Mark as paid', 'I have paid this customer'));
+  return c;
+}
+const PRODUCTS = [['buy', 'Buy Stars (per Star)'], ['sell', 'Sell Stars (per Star)'], ['p3', 'Premium 3 months'], ['p6', 'Premium 6 months'], ['p12', 'Premium 12 months']];
+const rows = {};
+let costs = {};
+
+// Preview only. The server works out and checks the real price.
+function preview(product) {
+  const row = rows[product], cost = costs[product] === undefined ? null : costs[product] / 100;
+  const sell = product === 'sell', value = Number(row.value.value), mode = row.mode.value;
+  row.cost.textContent = cost === null ? 'not loaded yet' : money(cost);
+  row.label.textContent = mode === 'fixed' ? 'My price (₦)' : mode === 'amount' ? (sell ? 'Amount I keep (₦)' : 'Amount I add (₦)') : (sell ? 'Percent I keep (%)' : 'Percent I add (%)');
+  let price = null;
+  if (mode === 'fixed') price = value;
+  else if (cost !== null) price = mode === 'amount' ? cost + (sell ? -value : value) : cost * (100 + (sell ? -value : value)) / 100;
+  const margin = price === null || cost === null ? null : (sell ? cost - price : price - cost);
+  row.result.textContent = (sell ? 'You pay customer: ' : 'Customer pays: ') + (price === null ? 'waiting for STAR RIGHT price' : money(price))
+    + (margin === null ? '' : ' · Your margin: ' + money(margin) + (margin < 0 || price <= 0 ? ' (LOSS)' : ''));
+}
+function buildPrices() {
+  for (const [product, name] of PRODUCTS) {
+    const mode = el('select', null,
+      el('option', { value: 'amount' }, product === 'sell' ? 'Keep an amount' : 'Add an amount'),
+      el('option', { value: 'percent' }, product === 'sell' ? 'Keep a percentage' : 'Add a percentage'),
+      el('option', { value: 'fixed' }, 'Set my own price'));
+    const value = el('input', { type: 'number', min: '0', step: 'any', inputMode: 'decimal' });
+    const cost = el('b'), result = el('p', { className: 'dest' }), label = el('span');
+    rows[product] = { mode, value, cost, result, label };
+    mode.onchange = value.oninput = () => preview(product);
+    $('prices').append(el('fieldset', null, el('legend', null, name), el('p', null, 'STAR RIGHT: ', cost),
+      el('label', null, 'Method', mode), el('label', null, label, value), result));
+  }
+}
+function showCosts(next) {
+  costs = next;
+  const parts = [];
+  if (costs.at) parts.push('Prices checked: ' + new Date(costs.at).toLocaleString('en-NG'));
+  if (costs.balance !== undefined) parts.push('Wallet balance: ' + money(costs.balance / 100));
+  $('price-info').textContent = parts.join(' · ');
+  PRODUCTS.forEach(([p]) => preview(p));
+}
+function fill(settings) {
+  const form = $('settings');
+  for (const key of ['siteName', 'supportTelegram', 'priceUsername', 'bankName', 'accountNumber', 'accountName']) form.elements[key].value = settings[key];
+  for (const [p] of PRODUCTS) { rows[p].mode.value = settings.pricing[p].mode; rows[p].value.value = settings.pricing[p].value; }
+}
+async function loadSettings() {
+  const r = await api('admin_settings');
+  fill(r.settings); showCosts(r.costs);
+}
+function wcard(w) {
+  const c = el('section', { className: 'card' }, el('p', null, el('b', null, '#' + w.id + ' Pay ' + w.amount + (w.fee ? ' (fee ' + w.fee + ' kept)' : '')), el('br'),
+    (w.customer || 'Customer') + ' · ' + new Date(w.createdAt).toLocaleString('en-NG'), el('br'),
+    'Pay to: ' + (w.bankName || '') + ' · ' + (w.accountNumber || '') + ' · ' + (w.accountName || ''), el('br'), el('strong', null, w.status === 'completed' ? 'paid' : w.status === 'failed' ? 'rejected' : 'waiting for you')));
+  if (w.status !== 'pending') return c;
+  for (const [act, label, text] of [['paid', 'Mark as paid', 'I have paid this account'], ['reject', 'Reject', 'Send the money back to the wallet']]) {
+    const box = el('div', { className: 'act' }), tick = el('input', { type: 'checkbox' }), button = el('button', { type: 'button' }, label);
+    button.onclick = () => {
+      if (!tick.checked) { say('Tick the confirmation box first.', true); return; }
+      busy(button, async () => { const r = await api('admin_withdraw_act', { id: w.id, act, confirm: true }); await load(); say(r.message); });
+    };
+    box.append(el('label', { className: 'tick' }, tick, text), button); c.append(box);
+  }
+  return c;
+}
+async function load() {
+  try {
+    const r = await api('admin_list');
+    show(true);
+    const w = await api('admin_withdrawals');
+    $('withdrawals').replaceChildren(...(w.withdrawals.length ? w.withdrawals.map(wcard) : [el('p', null, 'No withdrawals yet.')]));
+    $('orders').replaceChildren(...(r.orders.length ? r.orders.map(card) : [el('p', null, 'No orders yet.')]));
+  } catch (e) {
+    if (e.code !== 401) throw e;
+    show(false);
+  }
+}
+$('login').onsubmit = (event) => {
+  event.preventDefault();
+  busy(event.target.querySelector('button'), async () => {
+    await api('login', Object.fromEntries(new FormData(event.target)));
+    event.target.reset(); say(''); await load(); await loadSettings();
+  });
+};
+$('test').onsubmit = (event) => {
+  event.preventDefault();
+  busy(event.target.querySelector('button'), async () => {
+    const r = await api('admin_test', Object.fromEntries(new FormData(event.target)));
+    say(r.result.error || 'Connected.', Boolean(r.result.error));
+    $('result').textContent = JSON.stringify(r.result, null, 2);
+    $('result').hidden = false;
+  });
+};
+$('settings').onsubmit = (event) => {
+  event.preventDefault();
+  busy(event.target.querySelector('button:not([type=button])'), async () => {
+    const settings = Object.fromEntries(new FormData(event.target));
+    settings.pricing = Object.fromEntries(PRODUCTS.map(([p]) => [p, { mode: rows[p].mode.value, value: rows[p].value.value }]));
+    const r = await api('admin_save', { settings });
+    fill(r.settings); showCosts(r.costs); say(r.message);
+  });
+};
+$('fetch').onclick = (event) => busy(event.target, async () => {
+  const r = await api('admin_prices');
+  showCosts(r.costs);
+  say(r.errors.length ? r.errors.join(' | ') : 'Latest prices loaded.', r.errors.length > 0);
+});
+buildPrices();
+$('reload').onclick = (event) => busy(event.target, load);
+$('logout').onclick = (event) => busy(event.target, async () => { await api('logout'); show(false); });
+shopConfig().catch(() => {});
+load().then(() => ($('panel').hidden ? null : loadSettings())).catch((e) => say(e.message, true));
+</script>
+</main>
+<footer>
+  <p><a id="support" hidden>Message us on Telegram</a></p>
+  <p><span data-site>StarCash</span> is an independent service and is not affiliated with Telegram.</p>
+</footer>
+</body>
+</html>
