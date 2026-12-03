@@ -1,0 +1,351 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="robots" content="noindex">
+<title>Admin | StarCash</title>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Space+Grotesk:wght@500;700&family=Inter:wght@400;500;600&display=swap">
+<style>
+:root{--ink:#12163a;--mut:#5b6190;--line:#e3e5f1;--bg:#f4f5fb;--card:#fff;--navy:#11153a;--brand:#3b44c4;--gold:#ffc53d;--ok:#13795b;--bad:#b42318;--warn:#9a6700}
+*{box-sizing:border-box}body{margin:0;background:var(--bg);color:var(--ink);font:15px/1.5 Inter,system-ui,sans-serif}
+h1,h2,h3,.brand{font-family:"Space Grotesk",Inter,sans-serif;margin:0}[hidden]{display:none!important}
+a{color:var(--brand)}.small{font-size:13px;color:var(--mut);margin:4px 0}
+#login{max-width:380px;margin:12vh auto;padding:0 16px}
+.side{position:fixed;inset:0 auto 0 0;width:236px;background:var(--navy);color:#fff;display:flex;flex-direction:column;padding:18px 12px;z-index:30;transition:transform .2s}
+.brand{font-size:21px;font-weight:700;padding:4px 10px 18px}.brand small{display:block;font:500 11px Inter;color:#9aa1d6;letter-spacing:.08em;text-transform:uppercase}
+.nav a{display:block;color:#c5cae8;text-decoration:none;padding:11px 12px;border-radius:10px;margin-bottom:2px;font-weight:500}
+.nav a.on{background:#262c6b;color:#fff}.nav a:hover{background:#1c2250}
+.side .out{margin-top:auto}.side .out button{background:transparent;border:1px solid #4a528f;color:#fff}
+.bar{display:none;position:sticky;top:0;z-index:20;background:var(--navy);color:#fff;padding:10px 14px;align-items:center;gap:12px}
+.bar button{width:auto;min-height:40px;padding:0 14px;background:#262c6b}
+.main{margin-left:236px;padding:24px 28px 60px;max-width:1240px}
+.view>h1{font-size:26px;margin-bottom:4px}.view>.sub{color:var(--mut);margin:0 0 18px}
+.card{background:var(--card);border:1px solid var(--line);border-radius:16px;padding:18px;margin-bottom:16px;overflow-wrap:anywhere}
+.card h2{font-size:17px;margin-bottom:12px}.card h3{font-size:15px;margin-bottom:8px}
+.kpis{display:grid;grid-template-columns:repeat(auto-fit,minmax(170px,1fr));gap:12px;margin-bottom:16px}
+.kpi{background:var(--card);border:1px solid var(--line);border-radius:16px;padding:14px 16px}
+.kpi span{display:block;font-size:12px;color:var(--mut);text-transform:uppercase;letter-spacing:.05em;font-weight:600}
+.kpi b{display:block;font:700 24px "Space Grotesk",Inter;margin:4px 0 2px}.kpi.hero{background:var(--navy);color:#fff;border-color:var(--navy)}.kpi.hero span,.kpi.hero em{color:#b4bae6}
+.kpi em{font-style:normal;font-size:12px;color:var(--mut)}.neg{color:var(--bad)}.pos{color:var(--ok)}
+.tw{overflow-x:auto;-webkit-overflow-scrolling:touch}table{width:100%;border-collapse:collapse;font-size:14px;min-width:560px}
+th{text-align:left;font-size:12px;color:var(--mut);text-transform:uppercase;letter-spacing:.04em;padding:8px 10px;border-bottom:1px solid var(--line);white-space:nowrap}
+td{padding:10px;border-bottom:1px solid #eef0f8;vertical-align:top}td small{display:block;color:var(--mut);font-size:12px}
+td.n,th.n{text-align:right;white-space:nowrap}tr.total td{font-weight:700;background:#f8f9fe}
+.pill{display:inline-block;padding:2px 9px;border-radius:999px;font-size:12px;font-weight:600;background:#eceef8;color:var(--ink)}
+.pill.ok{background:#dcf5ea;color:var(--ok)}.pill.bad{background:#fde4e1;color:var(--bad)}.pill.warn{background:#fff0c2;color:var(--warn)}
+.alerts{display:grid;gap:8px;margin-bottom:16px}.alert{display:flex;gap:10px;align-items:center;justify-content:space-between;background:#fff7dd;border:1px solid #f2d98a;color:#3d2c00;border-radius:12px;padding:10px 14px}
+.alert a{font-weight:600;white-space:nowrap}
+label{display:block;font-weight:600;font-size:13px;margin-bottom:12px}
+textarea{display:block;width:100%;min-height:90px;margin-top:5px;padding:10px 12px;border:1px solid #b9bedb;border-radius:10px;font:inherit;resize:vertical}
+.msg{padding:10px 12px;border-radius:12px;margin:8px 0;background:#eef0f8;white-space:pre-wrap}.msg.admin{background:var(--navy);color:#fff}.msg small{display:block;opacity:.7;margin-top:4px}
+input,select{display:block;width:100%;height:44px;margin-top:5px;padding:0 12px;border:1px solid #b9bedb;border-radius:10px;background:#fff;color:inherit;font:inherit}
+button{width:100%;min-height:44px;border:0;border-radius:10px;background:var(--brand);color:#fff;font:600 15px Inter,system-ui,sans-serif;cursor:pointer}
+button.plain{background:#fff;color:var(--brand);border:1px solid var(--brand)}button:disabled{opacity:.6;cursor:default}
+.row{display:flex;flex-wrap:wrap;gap:10px;align-items:end;margin-bottom:12px}.row>*{flex:1 1 160px;margin:0}.row button{flex:0 1 auto;width:auto;padding:0 18px}
+.cols{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,320px),1fr));gap:16px}
+.act{margin-top:12px}.tick{display:flex;gap:10px;align-items:center;font-weight:500}.tick input{width:20px;height:20px;margin:0;flex:none}
+.dest{background:var(--bg);border-radius:10px;padding:8px 12px;margin:8px 0}
+fieldset{border:1px solid var(--line);border-radius:12px;margin:0 0 14px;padding:10px 14px;min-width:0}legend{font-weight:700;padding:0 6px}
+pre{background:var(--navy);color:#fff;padding:12px;border-radius:10px;overflow:auto;font-size:12px}
+.legend{display:flex;flex-wrap:wrap;gap:12px;font-size:12px;color:var(--mut);margin-top:6px}.legend i{display:inline-block;width:10px;height:10px;border-radius:3px;margin-right:5px}
+#toast{position:fixed;left:50%;bottom:20px;transform:translateX(-50%);max-width:92vw;background:var(--navy);color:#fff;padding:12px 18px;border-radius:12px;z-index:60;box-shadow:0 10px 30px rgba(0,0,0,.25)}#toast.err{background:var(--bad)}
+@media(max-width:860px){.side{transform:translateX(-100%)}body.menu .side{transform:none}.bar{display:flex}.main{margin-left:0;padding:16px 14px 60px}}
+</style>
+<script src="/app.js"></script>
+</head>
+<body>
+<form class="card" id="login" hidden>
+  <h1 style="margin-bottom:6px">StarCash admin</h1><p class="small">Authorised staff only. Sign-ins are recorded.</p>
+  <label>Password<input type="password" name="password" autocomplete="current-password" required></label>
+  <button>Sign in</button>
+</form>
+<div id="panel" hidden>
+<div class="bar"><button type="button" id="menu">☰ Menu</button><b class="brand" data-site>StarCash</b></div>
+<aside class="side"><div class="brand"><span data-site>StarCash</span><small>Admin</small></div>
+<nav class="nav" id="nav"></nav>
+<div class="out"><p class="small" style="color:#9aa1d6;padding:0 10px">Times are Nigeria time (WAT)</p><button type="button" id="logout">Sign out</button></div></aside>
+<main class="main">
+
+<section class="view" id="v-overview"><h1>Overview</h1><p class="sub">Profit is counted only on finished orders and completed wallet payments.</p>
+<div id="alerts" class="alerts"></div><div id="kpis" class="kpis"></div>
+<div class="card"><h2>Profit by service</h2><p class="small">Net profit = your margin or fee, minus Monnify charges. Small text shows how many and the money handled.</p><div class="tw" id="ptable"></div></div>
+<div class="cols"><div class="card"><h2>Daily net profit, last 30 days</h2><div id="chart"></div><div class="legend" id="legend"></div></div>
+<div class="card"><h2>Customers</h2><div id="cust-kpis"></div><h3 style="margin-top:14px">Monthly net profit</h3><div id="monthly"></div></div></div>
+<div class="row"><button type="button" class="plain" id="export-daily">Download daily profit CSV</button><button type="button" class="plain" id="refresh-overview">Refresh</button></div></section>
+
+<section class="view" id="v-orders" hidden><h1>Orders</h1><p class="sub">Buy, sell and Premium orders. Needs-attention orders show first.</p><div id="orders"></div><button type="button" class="plain" id="reload">Reload orders</button></section>
+
+<section class="view" id="v-deposits" hidden><h1>Deposits</h1><p class="sub">Money customers add to their wallets.</p>
+<div class="card"><div class="row"><label>Status<select id="dep-status"><option value="all">All</option><option value="completed">Completed</option><option value="pending">Pending</option><option value="review">Needs review</option><option value="failed">Failed / cancelled</option></select></label><button type="button" class="plain" id="export-deposits">Download CSV</button></div><div class="tw" id="deposits"></div></div></section>
+
+<section class="view" id="v-withdrawals" hidden><h1>Withdrawals</h1><p class="sub">Pay or reject pending withdrawals, then see the history.</p>
+<div id="withdrawals"></div>
+<div class="card"><h2>Withdrawal history</h2><div class="row"><label>Status<select id="wd-status"><option value="all">All</option><option value="completed">Completed</option><option value="pending">Pending</option><option value="failed">Failed</option></select></label><button type="button" class="plain" id="export-withdrawals">Download CSV</button></div><div class="tw" id="wd-history"></div></div></section>
+
+<section class="view" id="v-customers" hidden><h1>Customers</h1><p class="sub">Active = wallet activity in the last 30 days.</p>
+<div class="card"><div class="row"><label>Search<input id="customer-search" placeholder="Name, email or ID"></label><button type="button" class="plain" id="export-customers">Download CSV</button></div><div class="tw" id="customers"></div></div>
+<form class="card" id="adjust"><h2>Manual wallet adjustment</h2><p class="small">Every adjustment needs a reason and is saved in the Security log. It is not counted as a deposit or withdrawal. Pick a customer with “Adjust” above.</p>
+<p class="dest" id="adj-who">No customer selected.</p><input type="hidden" name="userId">
+<div class="row"><label>Action<select name="direction"><option value="credit">Add money</option><option value="debit">Remove money</option></select></label><label>Amount (₦)<input name="amount" type="number" min="1" max="100000" step="1" inputmode="numeric" required></label></div>
+<label>Reason<input name="reason" maxlength="120" minlength="8" required></label>
+<label class="tick"><input type="checkbox" name="confirm">I checked the customer and amount</label><button>Apply adjustment</button></form></section>
+
+<section class="view" id="v-referrals" hidden><h1>Referrals</h1><p class="sub">The inviter earns when the friend's first qualifying order finishes. Rewards count as a cost in the profit report.</p>
+<div id="ref-kpis" class="kpis"></div><div class="card"><div class="tw" id="referrals"></div></div></section>
+
+<section class="view" id="v-support" hidden><h1>Support</h1><p class="sub">Tickets customers send from the website. Reply here and they see it on their Support page.</p>
+<div class="card"><div class="row"><label>Show<select id="tk-status"><option value="open">Waiting for me</option><option value="answered">Answered</option><option value="closed">Closed</option><option value="all">All</option></select></label></div><div class="tw" id="tickets"></div></div>
+<div class="card" id="thread" hidden></div></section>
+
+<section class="view" id="v-settings" hidden><h1>Pricing &amp; settings</h1><p class="sub">Prices, shop details and your Monnify costs.</p>
+<form id="settings" novalidate>
+<div class="card"><h2>Prices</h2><p class="small">STAR RIGHT's price is what it costs or pays you. Choose how to set your own.</p><button type="button" class="plain" id="fetch">Get latest STAR RIGHT prices</button><p class="small" id="price-info"></p><div id="prices"></div></div>
+<div class="cols"><div class="card"><h2>Shop details</h2>
+<label>Website name<input name="siteName" maxlength="40"></label><label>Telegram support username<input name="supportTelegram" maxlength="40"></label><label>Telegram username for price checks<input name="priceUsername" maxlength="40" placeholder="@yourname"></label><label>Bank name<input name="bankName" maxlength="60"></label><label>Account number<input name="accountNumber" inputmode="numeric" maxlength="10"></label><label>Account name<input name="accountName" maxlength="100"></label></div>
+<div class="card"><h2>My Monnify costs</h2><p class="small">Used only for profit reports. Copy these from your Monnify pricing. Leave blank if unknown (profit will then be shown before Monnify charges).</p>
+<label>Charge on incoming payments (%)<input name="m_depositPercent" type="number" min="0" step="any" inputmode="decimal"></label><label>Maximum charge per payment (₦, optional)<input name="m_depositCap" type="number" min="0" step="any" inputmode="decimal"></label><label>Extra flat charge per payment (₦, optional)<input name="m_depositFlat" type="number" min="0" step="any" inputmode="decimal"></label><label>Charge per payout / transfer (₦)<input name="m_payoutFlat" type="number" min="0" step="any" inputmode="decimal"></label></div></div>
+<div class="card"><h2>Referral programme</h2><p class="small">The reward is paid to the inviter once, when their friend's first finished order earns you at least the minimum margin. The margin must cover the reward, so a referral can never lose money.</p>
+<div class="row"><label>Programme<select name="r_enabled"><option value="on">On</option><option value="off">Off</option></select></label><label>Reward to inviter (₦)<input name="r_reward" type="number" min="0" step="1" inputmode="numeric"></label><label>Minimum order margin (₦)<input name="r_minMargin" type="number" min="0" step="1" inputmode="numeric"></label><label>Max rewards per inviter per 30 days<input name="r_monthlyCap" type="number" min="1" step="1" inputmode="numeric"></label></div></div>
+<button>Save prices and details</button></form>
+<form class="card" id="test" style="margin-top:16px"><h2>Test API connection</h2><p class="small">Asks for the price of 50 Stars. Nothing is bought.</p><label>Any real Telegram username<input name="username" required></label><button>Test</button><pre id="result" hidden></pre></form></section>
+
+<section class="view" id="v-audit" hidden><h1>Security log</h1><p class="sub">Sign-ins, failed sign-ins, order and withdrawal actions, setting changes and wallet adjustments.</p>
+<div class="card"><div class="tw" id="audit"></div></div>
+<div class="card"><h3>Security notes</h3><p class="small">Admin access is one shared password. Use a long unique ADMIN_PASSWORD (16+ characters) and change it if anyone leaves. Failed sign-ins are rate limited and logged here.</p></div></section>
+
+</main></div>
+<div id="toast" hidden></div>
+<script>
+const $ = (id) => document.getElementById(id);
+function show(signedIn) { $('login').hidden = signedIn; $('panel').hidden = !signedIn; }
+
+function actionBox(o, act, label, confirmText) {
+  const box = el('div', { className: 'act' });
+  const tick = el('input', { type: 'checkbox' });
+  if (confirmText) box.append(el('label', { className: 'tick' }, tick, confirmText));
+  const button = el('button', { type: 'button' }, label);
+  button.onclick = () => {
+    if (confirmText && !tick.checked) { say('Tick the confirmation box first.', true); return; }
+    busy(button, async () => {
+      const r = await api('admin_act', { id: o.id, act, confirm: tick.checked });
+      await load();
+      say(r.message);
+    });
+  };
+  box.append(button);
+  return box;
+}
+function card(o) {
+  const sell = o.type === 'sell', s = o.status;
+  const title = o.type === 'premium' ? 'Premium, ' + o.months + ' months' : (sell ? 'Sell ' : 'Buy ') + o.stars + ' Stars';
+  const c = el('section', { className: 'card' }, el('p', null, el('b', null, '#' + o.id + ' ' + title), el('br'),
+    o.username + ' · ' + o.amount, el('br'), el('strong', null, s), ' · ' + new Date(Number(o.created_at)).toLocaleString('en-NG') + (o.api_order_id ? ' · API order ' + o.api_order_id : '')));
+  if (sell) c.append(el('p', null, 'Pay to: ' + o.bank_name + ', ' + o.account_number + ', ' + o.account_name));
+  if (o.profit) c.append(el('p', { className: 'small' }, 'Your margin: ' + o.profit));
+  if (o.note) c.append(el('p', { className: 'small' }, o.note));
+  if (!sell && ['awaiting_payment', 'payment_reported'].includes(s)) {
+    c.append(actionBox(o, 'send', 'Send order', 'Money is in my bank account'), actionBox(o, 'cancel', 'Cancel', 'No money was received'));
+  }
+  if (!sell && ['review', 'sending'].includes(s) && !o.api_order_id) c.append(actionBox(o, 'send', 'Retry safely', 'Retry the same order'));
+  if (!sell && (s === 'rejected' || (s === 'review' && !o.api_order_id))) c.append(actionBox(o, 'reset', 'Start a new attempt', 'I checked STAR RIGHT: nothing was bought'));
+  if (o.api_order_id && ['pending', 'review', 'awaiting_stars', 'verifying', 'failed', 'sending'].includes(s)) c.append(actionBox(o, 'check', 'Check status'));
+  if (sell && s === 'to_pay') c.append(actionBox(o, 'paid', 'Mark as paid', 'I have paid this customer'));
+  return c;
+}
+const PRODUCTS = [['buy', 'Buy Stars (per Star)'], ['sell', 'Sell Stars (per Star)'], ['p3', 'Premium 3 months'], ['p6', 'Premium 6 months'], ['p12', 'Premium 12 months']];
+const rows = {};
+let costs = {};
+
+// Preview only. The server works out and checks the real price.
+function preview(product) {
+  const row = rows[product], cost = costs[product] === undefined ? null : costs[product] / 100;
+  const sell = product === 'sell', value = Number(row.value.value), mode = row.mode.value;
+  row.cost.textContent = cost === null ? 'not loaded yet' : money(cost);
+  row.label.textContent = mode === 'fixed' ? 'My price (₦)' : mode === 'amount' ? (sell ? 'Amount I keep (₦)' : 'Amount I add (₦)') : (sell ? 'Percent I keep (%)' : 'Percent I add (%)');
+  let price = null;
+  if (mode === 'fixed') price = value;
+  else if (cost !== null) price = mode === 'amount' ? cost + (sell ? -value : value) : cost * (100 + (sell ? -value : value)) / 100;
+  const margin = price === null || cost === null ? null : (sell ? cost - price : price - cost);
+  row.result.textContent = (sell ? 'You pay customer: ' : 'Customer pays: ') + (price === null ? 'waiting for STAR RIGHT price' : money(price))
+    + (margin === null ? '' : ' · Your margin: ' + money(margin) + (margin < 0 || price <= 0 ? ' (LOSS)' : ''));
+}
+function buildPrices() {
+  for (const [product, name] of PRODUCTS) {
+    const mode = el('select', null,
+      el('option', { value: 'amount' }, product === 'sell' ? 'Keep an amount' : 'Add an amount'),
+      el('option', { value: 'percent' }, product === 'sell' ? 'Keep a percentage' : 'Add a percentage'),
+      el('option', { value: 'fixed' }, 'Set my own price'));
+    const value = el('input', { type: 'number', min: '0', step: 'any', inputMode: 'decimal' });
+    const cost = el('b'), result = el('p', { className: 'dest' }), label = el('span');
+    rows[product] = { mode, value, cost, result, label };
+    mode.onchange = value.oninput = () => preview(product);
+    $('prices').append(el('fieldset', null, el('legend', null, name), el('p', null, 'STAR RIGHT: ', cost),
+      el('label', null, 'Method', mode), el('label', null, label, value), result));
+  }
+}
+function showCosts(next) {
+  costs = next;
+  const parts = [];
+  if (costs.at) parts.push('Prices checked: ' + new Date(costs.at).toLocaleString('en-NG'));
+  if (costs.balance !== undefined) parts.push('Wallet balance: ' + money(costs.balance / 100));
+  $('price-info').textContent = parts.join(' · ');
+  PRODUCTS.forEach(([p]) => preview(p));
+}
+function fill(settings) {
+  const form = $('settings');
+  for (const key of ['siteName', 'supportTelegram', 'priceUsername', 'bankName', 'accountNumber', 'accountName']) form.elements[key].value = settings[key];
+  for (const [p] of PRODUCTS) { rows[p].mode.value = settings.pricing[p].mode; rows[p].value.value = settings.pricing[p].value; }
+}
+async function loadSettings() {
+  const r = await api('admin_settings');
+  fill(r.settings); showCosts(r.costs);
+}
+function wcard(w) {
+  const c = el('section', { className: 'card' }, el('p', null, el('b', null, '#' + w.id + ' Pay ' + w.amount + (w.fee ? ' (fee ' + w.fee + ' kept)' : '')), el('br'),
+    (w.customer || 'Customer') + ' · ' + new Date(w.createdAt).toLocaleString('en-NG'), el('br'),
+    'Pay to: ' + (w.bankName || '') + ' · ' + (w.accountNumber || '') + ' · ' + (w.accountName || ''), el('br'),
+    'Payout: ' + (w.note || ''), el('br'),
+    el('strong', null, w.status === 'completed' ? 'paid' : w.status === 'failed' ? 'rejected' : (w.auto ? 'sending through Monnify' : 'waiting for you'))));
+  if (w.status !== 'pending') return c;
+  const manual = [['paid', 'Mark as paid', 'I have paid this account'], ['reject', 'Reject', 'Send the money back to the wallet']];
+  const acts = w.auto ? [['check', 'Check status', 'Ask Monnify for the latest result']]
+    : (w.canSend ? [['send', 'Send with Monnify', 'Send this payout now']] : []).concat(manual);
+  for (const [act, label, text] of acts) {
+    const box = el('div', { className: 'act' }), tick = el('input', { type: 'checkbox' }), button = el('button', { type: 'button' }, label);
+    button.onclick = () => {
+      if (!tick.checked) { say('Tick the confirmation box first.', true); return; }
+      busy(button, async () => { const r = await api('admin_withdraw_act', { id: w.id, act, confirm: true }); await load(); say(r.message); });
+    };
+    box.append(el('label', { className: 'tick' }, tick, text), button); c.append(box);
+  }
+  return c;
+}
+async function load() {
+  try {
+    const r = await api('admin_list');
+    show(true);
+    const w = await api('admin_withdrawals');
+    $('withdrawals').replaceChildren(...(w.withdrawals.length ? w.withdrawals.map(wcard) : [el('p', null, 'No withdrawals yet.')]));
+    $('orders').replaceChildren(...(r.orders.length ? r.orders.map(card) : [el('p', null, 'No orders yet.')]));
+  } catch (e) {
+    if (e.code !== 401) throw e;
+    show(false);
+  }
+}
+
+function say(m,err){const t=$('toast');t.textContent=m||'';t.className=err?'err':'';t.hidden=!m;clearTimeout(say.t);if(m)say.t=setTimeout(()=>t.hidden=true,err?7000:3500);}
+const CATS=['buy','sell','premium','deposit','withdraw','referral'],CN={buy:'Buy Stars',sell:'Sell Stars',premium:'Premium',deposit:'Deposit fees',withdraw:'Withdrawal fees',referral:'Referral rewards (cost)'},COL=['#3b44c4','#13795b','#c98a00','#8a5cf6','#d9488a','#888'];
+const MN=['depositPercent','depositCap','depositFlat','payoutFlat'],N=k=>money(k/100);
+const NAV=[['overview','Overview'],['orders','Orders'],['deposits','Deposits'],['withdrawals','Withdrawals'],['customers','Customers'],['referrals','Referrals'],['support','Support'],['settings','Pricing & settings'],['audit','Security log']];
+$('nav').replaceChildren(...NAV.map(([v,t])=>{const a=el('a',{href:'#'+v},t);a.dataset.v=v;return a;}));
+function route(){const v=(location.hash||'#overview').slice(1),ok=NAV.some(n=>n[0]===v)?v:'overview';
+ document.querySelectorAll('.view').forEach(s=>s.hidden=s.id!=='v-'+ok);
+ document.querySelectorAll('#nav a').forEach(a=>a.classList.toggle('on',a.dataset.v===ok));
+ document.body.classList.remove('menu');scrollTo(0,0);
+ if(!$('panel').hidden)ensure(ok);}
+async function ensure(v){const run={overview:loadOverview,deposits:loadTx,withdrawals:loadTx,customers:loadCustomers,referrals:loadReferrals,support:loadTickets,audit:loadAudit}[v];
+ if(!run)return;try{await run();}catch(e){if(e.code===401)show(false);else say(e.message,true);}}
+window.onhashchange=route;$('menu').onclick=()=>document.body.classList.toggle('menu');
+const fmtT=t=>new Date(typeof t==='string'&&/^\d+$/.test(t)?Number(t):t).toLocaleString('en-NG',{timeZone:'Africa/Lagos',day:'2-digit',month:'short',hour:'2-digit',minute:'2-digit'});
+const pill=s=>el('span',{className:'pill '+({completed:'ok',paid:'ok',failed:'bad',cancelled:'bad',review:'warn',pending:'warn'}[s]||'')},s==='failed'?'failed':s);
+function table(heads,rows,numCols=[]){if(!rows.length)return el('p',{className:'small'},'Nothing to show yet.');
+ return el('table',null,el('thead',null,el('tr',null,...heads.map((h,i)=>el('th',{className:numCols.includes(i)?'n':''},h)))),
+ el('tbody',null,...rows.map(r=>el('tr',{className:r.cls||''},...r.cells.map((c,i)=>el('td',{className:numCols.includes(i)?'n':''},...[].concat(c)))))));}
+function cell(main,sub){return [main,sub?el('small',null,sub):null];}
+function csv(name,rows){csvDownload(name,rows);}
+function csvDownload(name,rows){if(!rows.length){say('Nothing to export.',true);return;}
+ const keys=Object.keys(rows[0]),q=v=>'"'+String(v??'').replace(/"/g,'""')+'"';
+ const text=[keys.map(q).join(','),...rows.map(r=>keys.map(k=>q(r[k])).join(','))].join('\r\n');
+ const a=el('a',{href:URL.createObjectURL(new Blob([text],{type:'text/csv'})),download:name});document.body.append(a);a.click();a.remove();URL.revokeObjectURL(a.href);}
+
+let A=null;
+const net=c=>c.rev-c.cost,tot=(P,p)=>CATS.reduce((s,c)=>s+net(P[p][c]),0);
+const signed=k=>el('span',{className:k<0?'neg':''},N(k));
+function kpi(label,val,sub,hero){return el('div',{className:'kpi'+(hero?' hero':'')},el('span',null,label),el('b',null,val),el('em',null,sub||''));}
+function chart(d){const W=640,H=170,mx=Math.max(1,...d.map(x=>CATS.reduce((s,c)=>s+Math.max(0,x[c]),0))),bw=W/d.length;
+ let s='<svg viewBox="0 0 '+W+' '+(H+20)+'" width="100%" role="img" aria-label="Daily net profit for the last 30 days">';
+ d.forEach((x,i)=>{let y=H;CATS.forEach((c,j)=>{const h=Math.max(0,x[c])/mx*H;y-=h;if(h>0)s+='<rect x="'+(i*bw+2)+'" y="'+y.toFixed(1)+'" width="'+(bw-4)+'" height="'+h.toFixed(1)+'" rx="2" fill="'+COL[j]+'"><title>'+x.date+' '+CN[c]+'</title></rect>';});
+  if(i%6===0)s+='<text x="'+(i*bw)+'" y="'+(H+15)+'" font-size="10" fill="#5b6190">'+x.date.slice(5)+'</text>';});
+ return s+'</svg>';}
+async function loadOverview(){
+ A=await api('admin_overview');const P=A.periods,c=A.counts;
+ $('kpis').replaceChildren(kpi('Net profit today',N(tot(P,'today')),'Yesterday '+N(tot(P,'yesterday')),true),kpi('This week',N(tot(P,'week')),'Since Monday'),kpi('This month',N(tot(P,'month')),''),kpi('All time',N(tot(P,'all')),''),
+  kpi('Deposits this month',N(P.month.deposit.vol),P.month.deposit.n+' payments'),kpi('Withdrawals this month',N(P.month.withdraw.vol),P.month.withdraw.n+' payouts'),
+  kpi('Stars & Premium sales (month)',N(P.month.buy.vol+P.month.premium.vol),(P.month.buy.n+P.month.premium.n)+' orders'),kpi('Owed to sellers',N(c.toPayKobo),c.toPayCount+' to pay'));
+ const al=[];const add=(t,h)=>al.push(el('div',{className:'alert'},el('span',null,t),el('a',{href:h},'Open')));
+ if(c.pendingWithdrawals)add(c.pendingWithdrawals+' withdrawal(s) waiting','#withdrawals');
+ if(c.toPayCount)add(c.toPayCount+' sell order(s) to pay ('+N(c.toPayKobo)+')','#orders');
+ if(c.reviewOrders)add(c.reviewOrders+' order(s) need review','#orders');
+ if(c.openTickets)add(c.openTickets+' support ticket(s) waiting for a reply','#support');
+ if(c.reviewDeposits)add(c.reviewDeposits+' deposit(s) need review','#deposits');
+ if(c.failedOrders30||c.failedWallet30)add('Failed in last 30 days: '+c.failedOrders30+' order(s), '+c.failedWallet30+' wallet payment(s)','#orders');
+ if(!A.monnifyConfigured)add('Monnify costs not set, so profit is shown before Monnify charges.','#settings');
+ $('alerts').replaceChildren(...al);
+ const per=['today','yesterday','week','month','all'],ph=['Today','Yesterday','This week','This month','All time'];
+ const rows=CATS.map(k=>({cells:[CN[k],...per.map(p=>{const x=P[p][k];return cell(signed(net(x)),x.n+' · '+N(x.vol));})]}));
+ rows.push({cls:'total',cells:['Total',...per.map(p=>signed(tot(P,p)))]});
+ $('ptable').replaceChildren(table(['Service',...ph],rows,[1,2,3,4,5]));
+ $('chart').innerHTML=chart(A.daily);$('legend').replaceChildren(...CATS.map((k,i)=>el('span',null,Object.assign(el('i'),{style:'background:'+COL[i]}),CN[k])));
+ $('cust-kpis').replaceChildren(table(['Measure','Count'],[['Total customers',c.customers],['New in 7 days',c.new7],['Active in 7 days',c.active7],['Active in 30 days',c.active30],['Pending orders',c.pendingOrders]].map(r=>({cells:r})),[1]));
+ $('monthly').replaceChildren(table(['Month','Net profit'],A.monthly.map(m=>({cells:[m.month,signed(m.total)]})),[1]));
+}
+let customerRows=[],txRows=[];const nameOf={};
+async function loadCustomers(){const r=await api('admin_customers');customerRows=r.customers;customerRows.forEach(c=>nameOf[c.id]=c.name);renderCustomers();}
+function renderCustomers(){const q=$('customer-search').value.trim().toLowerCase(),now=Date.now();
+ const rows=customerRows.filter(c=>[c.name,c.email,c.id].join(' ').toLowerCase().includes(q)).map(c=>{const st=!c.last?['No activity','']:now-c.last<30*864e5?['Active','ok']:['Dormant','warn'];
+  const b=el('button',{type:'button',className:'plain'},'Adjust');b.style.minHeight='34px';b.onclick=()=>{const f=$('adjust');f.elements.userId.value=c.id;$('adj-who').textContent=c.name+' · '+(c.email||c.id)+' · balance '+N(c.balance);f.scrollIntoView({behavior:'smooth'});};
+  return {cells:[cell(c.name,c.email||'No email'),N(c.balance),N(c.deposits),N(c.withdrawals),c.last?fmtT(c.last):'Never',el('span',{className:'pill '+st[1]},st[0]),b]};});
+ $('customers').replaceChildren(table(['Customer','Balance','Deposits','Withdrawals','Last active','Status',''],rows,[1,2,3]));}
+async function loadTx(){if(!customerRows.length)await loadCustomers().catch(()=>{});const r=await api('admin_transactions');txRows=r.transactions;renderTx();}
+function txTable(dir,status){const rows=txRows.filter(t=>t.direction===dir&&!t.adjustment&&(status==='all'||(status==='failed'?['failed','cancelled'].includes(t.status):t.status===status)))
+ .map(t=>({cells:[fmtT(t.createdAt),cell(nameOf[t.userId]||'Customer',t.userId.slice(0,8)),cell(t.amount,t.fee?'fee '+t.fee:''),pill(t.status),el('small',null,t.reference)]}));
+ return table(['Date','Customer','Amount','Status','Reference'],rows,[2]);}
+function renderTx(){$('deposits').replaceChildren(txTable('credit',$('dep-status').value));$('wd-history').replaceChildren(txTable('debit',$('wd-status').value));}
+const exportTx=(dir,name)=>csv(name,txRows.filter(t=>t.direction===dir&&!t.adjustment).map(t=>({id:t.id,date:new Date(t.createdAt).toISOString(),customer:nameOf[t.userId]||'',customer_id:t.userId,amount:t.amount,fee:t.fee,status:t.status,reference:t.reference})));
+async function loadReferrals(){const r=await api('admin_referrals'),t=r.totals;
+ $('ref-kpis').replaceChildren(kpi('Rewards paid',t.paid+'',N(t.rewardKobo)),kpi('Waiting for first order',t.pending+'',''));
+ $('referrals').replaceChildren(table(['Invited','Inviter','Friend','Status','Reward',''],r.referrals.map(x=>{let act='';
+  if(x.status==='pending'){const b=el('button',{type:'button',className:'plain'},'Revoke');b.style.minHeight='34px';b.onclick=()=>{if(!confirm('Stop this reward from ever being paid?'))return;busy(b,async()=>{const o=await api('admin_referral_revoke',{id:x.id,confirm:true});say(o.message);await loadReferrals();});};act=b;}
+  return {cells:[fmtT(x.createdAt),x.referrer,x.friend,el('span',{className:'pill '+({paid:'ok',pending:'warn',revoked:'bad'}[x.status]||'')},x.status),x.status==='paid'?cell(x.reward,x.paidAt?fmtT(x.paidAt):''):'',act]};}),[4]));}
+async function loadTickets(){$('thread').hidden=true;const r=await api('admin_tickets',{status:$('tk-status').value});
+ $('tickets').replaceChildren(table(['Updated','Customer','Subject','Status',''],r.tickets.map(t=>{const b=el('button',{type:'button',className:'plain'},'Open');b.style.minHeight='34px';b.onclick=()=>openTicket(t.id);
+  return {cells:[fmtT(t.updatedAt),t.customer,cell(t.subject,t.category+(t.orderRef?' · '+t.orderRef:'')),el('span',{className:'pill '+({open:'warn',answered:'ok'}[t.status]||'')},t.status==='open'?'needs reply':t.status),b]};})));}
+async function openTicket(id){const r=await api('admin_ticket_view',{id}),t=r.ticket,box=$('thread');
+ const kids=[el('h2',null,t.subject),el('p',{className:'small'},t.customer+' · '+t.category+(t.orderRef?' · '+t.orderRef:'')+' · '+t.status)];
+ r.messages.forEach(m=>kids.push(el('div',{className:'msg'+(m.from==='admin'?' admin':'')},m.body,el('small',null,(m.from==='admin'?'You':'Customer')+' · '+fmtT(m.at)))));
+ if(t.status!=='closed'){const ta=el('textarea',{maxLength:1000,placeholder:'Write your reply'}),send=el('button',{type:'button'},'Send reply'),close=el('button',{type:'button',className:'plain'},'Close ticket');
+  send.onclick=()=>busy(send,async()=>{const o=await api('admin_ticket_act',{id,act:'reply',message:ta.value});say(o.message);await openTicket(id);});
+  close.onclick=()=>{if(confirm('Close this ticket? The customer can no longer reply.'))busy(close,async()=>{const o=await api('admin_ticket_act',{id,act:'close'});say(o.message);await loadTickets();});};
+  kids.push(el('label',null,'Your reply',ta),el('div',{className:'row'},send,close));}
+ box.replaceChildren(...kids);box.hidden=false;box.scrollIntoView({behavior:'smooth'});}
+$('tk-status').onchange=loadTickets;
+async function loadAudit(){const r=await api('admin_audit');$('audit').replaceChildren(table(['Time','Action','Target','Details','IP'],r.entries.map(e=>({cells:[fmtT(Number(e.at)),el('b',null,e.action.replace(/_/g,' ')),e.target,e.detail,e.ip]}))));}
+
+function fill(s){const f=$('settings');for(const k of ['siteName','supportTelegram','priceUsername','bankName','accountNumber','accountName'])f.elements[k].value=s[k]||'';
+ for(const k of MN)f.elements['m_'+k].value=(s.monnify||{})[k]??'';const rf=s.referral||{};f.elements.r_enabled.value=rf.enabled===false?'off':'on';f.elements.r_reward.value=rf.reward??100;f.elements.r_minMargin.value=rf.minMargin??100;f.elements.r_monthlyCap.value=rf.monthlyCap??20;for(const [p] of PRODUCTS){rows[p].mode.value=s.pricing[p].mode;rows[p].value.value=s.pricing[p].value;}}
+
+$('refresh-overview').onclick=e=>busy(e.target,loadOverview);
+$('export-daily').onclick=()=>A&&csv('starcash-daily-profit.csv',A.daily.map(d=>({date:d.date,buy_profit:d.buy/100,sell_profit:d.sell/100,premium_profit:d.premium/100,deposit_fee_profit:d.deposit/100,withdrawal_fee_profit:d.withdraw/100,referral_rewards:d.referral/100,total_net_profit:d.total/100})));
+$('customer-search').oninput=renderCustomers;$('dep-status').onchange=$('wd-status').onchange=renderTx;
+$('export-customers').onclick=()=>csv('starcash-customers.csv',customerRows.map(c=>({id:c.id,name:c.name,email:c.email,balance:c.balance/100,deposits:c.deposits/100,withdrawals:c.withdrawals/100,last_active:c.last?new Date(c.last).toISOString():''})));
+$('export-deposits').onclick=()=>exportTx('credit','starcash-deposits.csv');$('export-withdrawals').onclick=()=>exportTx('debit','starcash-withdrawals.csv');
+$('reload').onclick=e=>busy(e.target,load);
+$('logout').onclick=e=>busy(e.target,async()=>{await api('logout');show(false);});
+$('adjust').onsubmit=ev=>{ev.preventDefault();const f=ev.target,b=f.querySelector('button');
+ if(!f.elements.userId.value){say('Pick a customer with “Adjust” first.',true);return;}
+ busy(b,async()=>{const r=await api('admin_adjust',{userId:f.elements.userId.value,direction:f.elements.direction.value,amount:f.elements.amount.value,reason:f.elements.reason.value,confirm:f.elements.confirm.checked});
+  say(r.message);f.reset();f.elements.userId.value='';$('adj-who').textContent='No customer selected.';await loadCustomers();});};
+$('login').onsubmit=ev=>{ev.preventDefault();busy(ev.target.querySelector('button'),async()=>{await api('login',Object.fromEntries(new FormData(ev.target)));ev.target.reset();say('');await start();});};
+$('test').onsubmit=ev=>{ev.preventDefault();busy(ev.target.querySelector('button'),async()=>{const r=await api('admin_test',Object.fromEntries(new FormData(ev.target)));say(r.result.error||'Connected.',Boolean(r.result.error));$('result').textContent=JSON.stringify(r.result,null,2);$('result').hidden=false;});};
+$('settings').onsubmit=ev=>{ev.preventDefault();busy(ev.target.querySelector('button:not([type=button])'),async()=>{const s=Object.fromEntries(new FormData(ev.target));
+ s.monnify=Object.fromEntries(MN.map(k=>[k,s['m_'+k]]));s.referral={enabled:s.r_enabled,reward:s.r_reward,minMargin:s.r_minMargin,monthlyCap:s.r_monthlyCap};s.pricing=Object.fromEntries(PRODUCTS.map(([p])=>[p,{mode:rows[p].mode.value,value:rows[p].value.value}]));
+ const r=await api('admin_save',{settings:s});fill(r.settings);showCosts(r.costs);say(r.message);});};
+$('fetch').onclick=ev=>busy(ev.target,async()=>{const r=await api('admin_prices');showCosts(r.costs);say(r.errors.length?r.errors.join(' | '):'Latest prices loaded.',r.errors.length>0);});
+buildPrices();
+async function start(){await load();if($('panel').hidden)return;await loadSettings();route();}
+shopConfig().catch(()=>{});
+start().catch(e=>say(e.message,true));
+</script>
+</body>
+</html>

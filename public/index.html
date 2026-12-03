@@ -1,0 +1,1758 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="theme-color" content="#070B16">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<title>StarCash | Your Telegram Marketplace in Naira</title>
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'%3E%3Crect width='64' height='64' rx='14' fill='%230B3D2A'/%3E%3Cpolygon points='25.0,7.5%2034.7,20.5%2050.8,19.0%2041.4,32.2%2047.8,47.1%2032.4,42.2%2020.2,52.9%2020.0,36.8%206.1,28.5%2021.5,23.3' transform='translate(2 2)' fill='%23F5B83D' stroke='%23F5B83D' stroke-width='5' stroke-linejoin='round'/%3E%3C/svg%3E">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Bricolage+Grotesque:opsz,wght@12..96,600;12..96,800&family=Figtree:wght@400;500;600;700&display=swap">
+<style>
+:root{--forest:#0B3D2A;--green:#0F6B45;--ink:#12241B;--muted:#5C6B62;--paper:#F5F6EF;--tint:#E8F1E4;--line:#DCE3D5;--gold:#F5B83D;--white:#fff;--red:#B3261E;
+--display:"Bricolage Grotesque",Georgia,serif;--body:"Figtree",system-ui,-apple-system,"Segoe UI",sans-serif}
+*{box-sizing:border-box}
+[hidden]{display:none!important}
+html{scroll-padding-top:76px}
+body{margin:0;background:var(--paper);color:var(--ink);font:400 .9rem/1.5 var(--body);-webkit-text-size-adjust:100%;-webkit-tap-highlight-color:transparent;padding-bottom:calc(104px + env(safe-area-inset-bottom,0px))}
+a{color:inherit}
+h1,h2{font-family:var(--display);line-height:1.12;margin:0;letter-spacing:-.02em}
+h3{font-family:var(--body);font-weight:700;line-height:1.25;margin:0}
+p{margin:0}
+svg{display:block}
+.wrap{width:100%;max-width:1040px;margin-left:auto;margin-right:auto;padding-left:16px;padding-right:16px}
+.narrow{max-width:560px}
+:focus-visible{outline:2px solid var(--green);outline-offset:2px}
+
+/* ---------- Top bar ---------- */
+.appbar{position:sticky;top:0;z-index:40;background:rgba(245,246,239,.92);-webkit-backdrop-filter:blur(14px);backdrop-filter:blur(14px);padding-top:env(safe-area-inset-top,0px)}
+.top{display:flex;align-items:center;gap:10px;min-height:68px}
+.brand{display:flex;align-items:center;gap:10px;text-decoration:none;margin-right:auto;min-width:0}
+.logo{width:44px;height:44px;flex:none;border-radius:14px;background:var(--forest);display:grid;place-items:center;box-shadow:0 8px 18px -10px rgba(11,61,42,.9)}
+.logo svg{width:32px;height:32px}
+.wm{display:flex;flex-direction:column;line-height:1.1;min-width:0}
+.wm b{font:800 1.3rem var(--display);letter-spacing:-.03em;color:var(--forest)}
+.wm i{font-style:inherit;color:#D8950B}
+.wm small{margin-top:2px;font:500 .72rem var(--body);color:var(--muted);white-space:nowrap}
+.round{display:grid;place-items:center;width:42px;height:42px;flex:none;border-radius:50%;background:var(--white);border:1.5px solid var(--line);color:var(--forest);text-decoration:none;cursor:pointer;padding:0}
+.round svg{width:20px;height:20px}
+.round.me{background:var(--tint)}
+.back{display:none}
+.ptitle{display:none;flex:1;font:800 1.2rem var(--display);letter-spacing:-.01em}
+body.sub .brand{display:none}
+body.sub .back{display:grid}
+body.sub .ptitle{display:block}
+.dnav{display:none}
+
+/* ---------- Floating dock ---------- */
+.dock{position:fixed;left:12px;right:12px;bottom:calc(10px + env(safe-area-inset-bottom,0px));z-index:50;display:grid;grid-template-columns:1fr 1fr 74px 1fr 1fr;align-items:center;background:var(--white);border-radius:32px;padding:8px 6px;box-shadow:0 18px 44px -12px rgba(11,61,42,.5),0 0 0 1px rgba(11,61,42,.06)}
+.dock .it{display:flex;flex-direction:column;align-items:center;gap:2px;padding:7px 2px 6px;border-radius:22px;text-decoration:none;font:600 .7rem var(--body);color:var(--muted);transition:background .2s,color .2s}
+.dock .it svg{width:23px;height:23px}
+.dock .it[aria-current]{background:var(--forest);color:var(--white)}
+.dock .it[aria-current] svg{color:var(--gold)}
+.dock .mid{position:relative;height:40px}
+.dock .star{position:absolute;left:50%;top:-40px;transform:translateX(-50%);width:66px;height:66px;border-radius:50%;background:linear-gradient(150deg,#12865A,#0B3D2A);border:6px solid var(--white);display:grid;place-items:center;box-shadow:0 12px 24px -8px rgba(11,61,42,.7);text-decoration:none;transition:transform .12s}
+.dock .star:active{transform:translateX(-50%) scale(.93)}
+.dock .star svg{width:28px;height:28px;color:var(--gold)}
+
+/* ---------- Pages ---------- */
+.page:not([hidden]){animation:enter .22s ease-out}
+@keyframes enter{from{opacity:0;transform:translateY(8px)}to{opacity:1;transform:none}}
+.pad{padding-top:8px;padding-bottom:20px}
+.ph h2{font-size:1.7rem;font-weight:800}
+.ph p{color:var(--muted);margin-top:2px}
+.sec{font-size:1.2rem;font-weight:800;margin:0 0 10px}
+.home-grid{display:grid;gap:14px;grid-template-areas:"wallet" "banner" "calc" "trust" "activity";padding-top:4px}
+.banner{grid-area:banner}.wallet{grid-area:wallet}.calc{grid-area:calc}.trust{grid-area:trust}.activity{grid-area:activity}
+
+/* Banner */
+.banner{position:relative;overflow:hidden;border-radius:26px;padding:20px 150px 20px 20px;min-height:160px;background:linear-gradient(135deg,#E8F1E4 0%,#D3ECDA 55%,#FBE6B0 100%);border:1.5px solid #fff;box-shadow:0 18px 40px -28px rgba(11,61,42,.7)}
+.banner h1{font-size:clamp(1.5rem,6.4vw,2.2rem);font-weight:800;font-style:italic;color:var(--forest);letter-spacing:-.03em}
+.banner p{margin-top:8px;color:#27483A;font-size:.88rem;max-width:20rem}
+.banner svg{position:absolute;right:-6px;bottom:-4px;width:170px;height:158px}
+
+/* Wallet card */
+.wallet{background:linear-gradient(135deg,#03150E 0%,#0B3D2A 55%,#0F6B45 100%);color:var(--white);border-radius:26px;padding:18px;display:grid;grid-template-columns:auto 1fr;gap:2px 14px;align-items:center;box-shadow:0 22px 40px -26px rgba(3,21,14,.95)}
+.wallet .wic{grid-row:1/span 2;width:58px;height:58px;border-radius:50%;background:#EEF3EA;color:var(--forest);display:grid;place-items:center}
+.wallet .wic svg{width:28px;height:28px}
+.wallet .wl{font-weight:700;font-size:.9rem;color:#CFE0D4}
+.wallet .wa{font:800 1.75rem/1.1 var(--display);letter-spacing:-.02em}
+.wallet .wsub{grid-column:1/-1;margin-top:6px;font-size:.78rem;color:#9FB8A8}
+.wallet .wact{grid-column:1/-1;display:flex;flex-wrap:wrap;gap:8px;margin-top:10px}
+.pillbtn{display:inline-flex;align-items:center;justify-content:center;height:46px;padding:0 24px;border:0;border-radius:999px;background:var(--white);color:var(--forest);font:700 .92rem var(--body);text-decoration:none;cursor:pointer;transition:transform .1s}
+.pillbtn:active{transform:scale(.97)}
+.pillbtn.gold{background:var(--gold)}
+.pillbtn.ghost{background:rgba(255,255,255,.14);color:var(--white)}
+.pillbtn.dark{background:var(--forest);color:var(--white)}
+
+/* Calculator card */
+.calc{background:var(--white);border:1.5px solid var(--line);border-radius:26px;padding:16px;box-shadow:0 22px 44px -30px rgba(11,61,42,.6)}
+.ctitle{font-size:1.2rem;font-weight:800;margin:2px 2px 12px}
+.tabs{display:grid;grid-template-columns:repeat(4,1fr);gap:8px;margin-bottom:14px}
+.tabs button{display:flex;flex-direction:column;align-items:center;gap:6px;padding:10px 2px 9px;border:1.5px solid var(--line);background:var(--white);border-radius:18px;font:700 .76rem var(--body);color:var(--ink);cursor:pointer;transition:border-color .15s,background .15s,box-shadow .15s}
+.tabs .ti{width:44px;height:44px;border-radius:14px;display:grid;place-items:center;color:var(--white);box-shadow:0 8px 14px -8px rgba(0,0,0,.5)}
+.tabs .ti svg{width:22px;height:22px}
+.tabs [data-tab=buy] .ti{background:linear-gradient(145deg,#FFCB52,#F08A0C)}
+.tabs [data-tab=sell] .ti{background:linear-gradient(145deg,#4FD18B,#0D8A58)}
+.tabs [data-tab=premium] .ti{background:linear-gradient(145deg,#68AEFF,#2D6BE0)}
+.tabs [data-tab=gift] .ti{background:linear-gradient(145deg,#FF93B8,#E1427C)}
+.tabs button[aria-pressed=true]{border-color:var(--forest);background:var(--tint);box-shadow:0 0 0 3px rgba(15,107,69,.16)}
+label{display:block;font-weight:600;font-size:.78rem;color:var(--ink);margin-bottom:9px}
+input,select{display:block;width:100%;margin-top:4px;padding:0 12px;height:46px;font:500 16px var(--body);color:var(--ink);background:var(--white);border:1.5px solid var(--line);border-radius:12px;appearance:none;-webkit-appearance:none}
+select{background:var(--white) url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='14' height='9'%3E%3Cpath d='M1 1l6 6 6-6' fill='none' stroke='%2312241B' stroke-width='2'/%3E%3C/svg%3E") no-repeat right 14px center}
+input:focus,select:focus{outline:none;border-color:var(--green);box-shadow:0 0 0 3px rgba(15,107,69,.2)}
+::placeholder{color:#8A978F}
+.packs{display:grid;grid-template-columns:repeat(4,1fr);gap:6px;margin:0 0 11px}
+.packs button{font:600 .8rem var(--body);height:38px;border:1.5px solid var(--line);background:var(--white);color:var(--ink);border-radius:10px;cursor:pointer}
+.packs button.on{background:var(--gold);border-color:var(--gold);color:var(--forest)}
+.kinds{display:grid;grid-template-columns:1fr 1fr;gap:6px;margin:0 0 12px}
+.kinds button{font:600 .82rem var(--body);height:40px;border:1.5px solid var(--line);background:var(--white);color:var(--ink);border-radius:10px;cursor:pointer}
+.kinds button[aria-pressed=true]{background:var(--gold);border-color:var(--gold);color:var(--forest)}
+.giftintro{margin:0 0 10px}
+.total{display:flex;align-items:center;justify-content:space-between;gap:10px;background:var(--tint);border-radius:14px;padding:10px 14px;margin-bottom:10px;border:1.5px dashed #9DBBA6;font-weight:600;font-size:.82rem}
+.total b{font:800 1.45rem var(--display);letter-spacing:-.02em;color:var(--forest)}
+.go{display:block;width:100%;height:50px;border:0;border-radius:999px;background:var(--green);color:var(--white);font:700 .98rem var(--body);cursor:pointer;transition:background .15s,transform .1s}
+.go:hover:not(:disabled){background:var(--forest)}
+.go:active:not(:disabled),.packs button:active,.kinds button:active,.tabs button:active{transform:scale(.97)}
+.go:disabled{background:#B9C6BD;cursor:not-allowed}
+.small{font-size:.74rem;line-height:1.4;color:var(--muted)}
+.center{text-align:center;margin-top:8px}
+.alert,.notice{border-radius:12px;padding:10px 12px;margin:0 0 12px;font-weight:500;font-size:.8rem}
+.alert{background:#FDECEA;color:var(--red)}
+.notice{background:var(--tint);color:var(--forest)}
+.again{display:flex;align-items:stretch;background:var(--tint);border-radius:14px;margin-bottom:12px;overflow:hidden;border:1px solid var(--line)}
+.again button{font:600 .82rem var(--body);color:var(--forest);background:transparent;border:0;cursor:pointer}
+#againgo{flex:1;text-align:left;padding:12px;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+#againclr{flex:none;width:42px;font-size:1.2rem;color:var(--muted)}
+
+/* Trust strip */
+.trust{display:grid;grid-template-columns:repeat(4,1fr);background:var(--white);border:1.5px solid var(--line);border-radius:24px;padding:14px 4px}
+.trust div{display:flex;flex-direction:column;align-items:center;gap:6px;text-align:center;font-weight:700;font-size:.72rem;line-height:1.2;padding:0 6px}
+.trust div+div{border-left:1px solid var(--line)}
+.trust svg{width:26px;height:26px;color:var(--green)}
+
+/* Activity / transactions */
+.empty{display:flex;flex-direction:column;align-items:center;gap:8px;text-align:center;border:1.5px dashed #BFCFC3;border-radius:22px;padding:22px 16px;background:rgba(255,255,255,.6)}
+.empty svg{width:34px;height:34px;color:var(--green)}
+.empty h3{font-size:1.02rem}
+.empty p{color:var(--muted);font-size:.84rem;max-width:24rem}
+.tx{display:grid;grid-template-columns:auto 1fr auto;gap:0 12px;align-items:center;padding:12px 0;border-bottom:1px solid var(--line)}
+.tx:last-child{border-bottom:0}
+.tx .txi{grid-row:1/span 2;width:38px;height:38px;border-radius:12px;background:var(--tint);color:var(--forest);display:grid;place-items:center;font:800 1rem var(--display)}
+.tx b{font-size:.9rem}
+.tx small{color:var(--muted);font-size:.74rem}
+.tx .amt{grid-row:1/span 2;font:800 .95rem var(--display)}
+.tx .amt.up{color:var(--green)}
+.tx .amt.down{color:var(--red)}
+.txbox{background:var(--white);border:1.5px solid var(--line);border-radius:22px;padding:4px 16px}
+
+/* Cards, rows, content */
+.card{background:var(--white);border:1.5px solid var(--line);border-radius:24px;padding:16px;box-shadow:0 18px 40px -30px rgba(11,61,42,.5)}
+.card+.card,.card+.sec,.sec+.card,.txbox+.sec{margin-top:14px}
+.seg{display:grid;grid-template-columns:1fr 1fr;gap:3px;background:var(--tint);padding:3px;border-radius:12px;margin-bottom:14px}
+.seg button{font:600 .85rem var(--body);border:0;background:transparent;color:var(--ink);padding:10px 2px;border-radius:9px;cursor:pointer}
+.seg button[aria-pressed=true]{background:var(--forest);color:var(--white)}
+.chips{display:grid;grid-template-columns:repeat(4,1fr);gap:6px;margin:0 0 12px}
+.chips button{font:600 .8rem var(--body);height:38px;border:1.5px solid var(--line);background:var(--white);color:var(--ink);border-radius:10px;cursor:pointer}
+.chips button.on{background:var(--gold);border-color:var(--gold);color:var(--forest)}
+.track h2,.contact h2{font-size:1.3rem;font-weight:800}
+.track p{color:var(--muted);margin-top:4px;font-size:.86rem}
+.track form{display:flex;gap:8px;margin-top:12px}
+.track input{margin:0;flex:1;min-width:0}
+.track button{flex:none;height:46px;padding:0 18px;border:0;border-radius:12px;background:var(--forest);color:var(--white);font:700 .9rem var(--body);cursor:pointer}
+.steps{list-style:none;padding:0;margin:4px 0 0;display:grid}
+.steps li{position:relative;padding:0 0 14px 42px}
+.steps li:before{content:"";position:absolute;left:13px;top:28px;bottom:2px;width:2px;background:var(--line)}
+.steps li:last-child:before{display:none}
+.steps b{position:absolute;left:0;top:0;width:28px;height:28px;border-radius:50%;background:var(--forest);color:var(--gold);display:grid;place-items:center;font:800 .85rem var(--display)}
+.steps h3{font-size:.98rem;padding-top:3px}
+.steps p{margin-top:1px;color:var(--muted);font-size:.84rem;max-width:26rem}
+.faq details{background:var(--white);border:1px solid var(--line);border-radius:16px;margin-bottom:8px;padding:0 14px}
+.faq summary{cursor:pointer;list-style:none;display:flex;justify-content:space-between;gap:12px;padding:13px 0;font-weight:700;font-size:.92rem}
+.faq summary::-webkit-details-marker{display:none}
+.faq summary:after{content:"+";font:600 1.25rem/1 var(--body);color:var(--green)}
+.faq details[open] summary:after{content:"\2212"}
+.faq details p{padding:0 0 13px;color:var(--muted);font-size:.86rem}
+.contact{background:linear-gradient(135deg,#03150E,#0B3D2A 60%,#0F6B45);color:var(--white);border-radius:24px;padding:18px}
+.contact p{margin-top:6px;color:#CFE0D4}
+.contact .pillbtn{margin-top:14px}
+.why{display:grid;grid-template-columns:1fr 1fr;gap:8px}
+.why div{background:var(--white);border:1px solid var(--line);border-radius:16px;padding:12px}
+.why h3{font-size:.9rem;display:flex;align-items:flex-start;gap:6px}
+.why h3:before{content:"";flex:none;margin-top:4px;width:11px;height:11px;background:var(--gold);clip-path:polygon(50% 0,62% 36%,100% 38%,70% 60%,80% 100%,50% 76%,20% 100%,30% 60%,0 38%,38% 36%)}
+.why p{margin-top:4px;color:var(--muted);font-size:.8rem;line-height:1.4}
+.profile{display:flex;align-items:center;gap:12px}
+.avatar{width:52px;height:52px;border-radius:50%;background:var(--forest);color:var(--gold);display:grid;place-items:center;font:800 1.3rem var(--display);flex:none}
+.profile b{font-size:1.05rem}
+.profile small{display:block;color:var(--muted)}
+.acct{margin-top:12px;padding:12px 14px;border-radius:14px;background:var(--tint);font-size:.86rem}
+.acct dt{color:var(--muted);font-size:.74rem;margin-top:6px}
+.acct dd{margin:0;font-weight:700;font-size:1rem;word-break:break-all}
+.linkbtn{background:none;border:0;color:var(--muted);font:600 .85rem var(--body);cursor:pointer;text-decoration:underline;padding:10px 0 0}
+.foot{padding-top:18px;padding-bottom:6px}
+.fine{color:var(--muted);font-size:.74rem}
+
+/* ---------- Desktop ---------- */
+@media(min-width:760px){
+  body{font-size:1rem;padding-bottom:0}
+  .wrap{padding-left:28px;padding-right:28px}
+  .dock,.back,.round.help{display:none!important}
+  .top{min-height:78px}
+  .dnav{display:flex;gap:4px;margin-left:auto}
+  .dnav a{padding:9px 16px;border-radius:999px;font-weight:600;font-size:.92rem;text-decoration:none;color:var(--muted)}
+  .dnav a:hover{color:var(--forest)}
+  .dnav a[aria-current]{background:var(--forest);color:var(--white)}
+  .brand{margin-right:0}
+  .wm small{font-size:.78rem}
+  .home-grid{grid-template-columns:1fr 440px;gap:18px 24px;grid-template-areas:"banner calc" "wallet calc" "trust calc" "activity calc" ". calc";align-items:start;padding-top:10px}
+  .calc{position:sticky;top:92px;padding:20px}
+  .banner{min-height:200px;padding:28px 230px 28px 28px}
+  .banner p{font-size:1rem}
+  .banner svg{width:230px;height:214px}
+  .why{grid-template-columns:repeat(3,1fr);gap:14px}
+  .pad{padding-top:18px;padding-bottom:36px}
+  .foot{padding-bottom:30px}
+}
+@media(max-width:380px){.tabs button{font-size:.7rem}.trust div{font-size:.66rem}}
+@media(prefers-reduced-motion:reduce){*{transition:none!important;animation:none!important}}
+
+/* ===== StarCash redesign: night theme ===== */
+:root{--forest:#1B6DFF;--green:#2A8CFF;--ink:#EAF0FF;--muted:#93A3C4;--paper:#070B16;--tint:rgba(255,255,255,.06);--line:rgba(255,255,255,.10);--gold:#FFC83D;--white:#121A30;--red:#FF6B6B;--card:#101830}
+body{background:radial-gradient(900px 500px at 85% -10%,rgba(42,140,255,.28),transparent 60%),radial-gradient(700px 420px at -10% 30%,rgba(255,200,61,.10),transparent 60%),var(--paper);background-attachment:fixed;font-size:.95rem}
+h1,h2,.wm b,.total b,.wallet .wa{font-family:var(--body);letter-spacing:-.03em}
+.appbar{background:rgba(7,11,22,.75)}
+.wm b{color:#fff;font-weight:800}.wm i{color:var(--gold)}.wm small{color:var(--muted)}
+.logo{background:linear-gradient(145deg,#2A8CFF,#1B3FD8);box-shadow:0 10px 24px -8px rgba(42,140,255,.8)}
+.round{background:var(--card);color:#fff;border-color:var(--line)}.round.me{background:var(--card)}
+.banner{background:linear-gradient(140deg,#1B6DFF 0%,#2B3FD6 55%,#5B2FD0 100%);border:0;border-radius:28px;padding:26px 130px 26px 22px;min-height:190px;box-shadow:0 30px 60px -30px rgba(42,100,255,.9)}
+.banner:before{content:"";position:absolute;inset:0;background:radial-gradient(circle at 85% 20%,rgba(255,200,61,.35),transparent 45%)}
+.banner h1{position:relative;color:#fff;font-style:normal;font-weight:800;font-size:clamp(1.65rem,7.4vw,2.4rem);line-height:1.05}
+.banner p{position:relative;color:#DCE6FF;font-size:.92rem;margin-top:10px}
+.banner svg{right:-14px;bottom:-10px;width:165px;height:154px;filter:drop-shadow(0 14px 18px rgba(0,0,10,.45))}
+.banner svg circle[fill="#fff"]{opacity:.12}
+.wallet{background:linear-gradient(135deg,#16213F,#0E1630);border:1px solid var(--line)}
+.wallet .wic{background:rgba(255,200,61,.15);color:var(--gold)}.wallet .wl{color:var(--muted)}
+.pillbtn{background:#fff;color:#0A1020}.pillbtn.dark{background:var(--green);color:#fff}.pillbtn.gold{background:var(--gold);color:#241800}
+.calc,.card,.txbox,.trust{background:var(--card);border:1px solid var(--line);box-shadow:0 24px 50px -30px rgba(0,0,0,.9)}
+.calc{border-radius:28px;padding:18px}
+.ctitle{font-size:1.15rem}
+.tabs{background:rgba(255,255,255,.05);padding:4px;border-radius:18px;gap:4px;grid-template-columns:repeat(4,1fr)}
+.tabs button{flex-direction:row;justify-content:center;gap:6px;padding:11px 2px;border:0;background:transparent;color:var(--muted);border-radius:14px;font-size:.8rem}
+.tabs .ti{width:auto;height:auto;background:none!important;box-shadow:none;color:inherit}.tabs .ti svg{width:16px;height:16px}
+.tabs button[aria-pressed=true]{background:linear-gradient(135deg,#2A8CFF,#1B4FE0);color:#fff;box-shadow:0 10px 20px -10px rgba(42,140,255,.9)}
+label{color:var(--muted);font-weight:600;font-size:.76rem;letter-spacing:.02em}
+input,select{background:rgba(255,255,255,.05);border:1px solid var(--line);color:#fff;border-radius:14px;height:50px}
+select{background-image:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='14' height='9'%3E%3Cpath d='M1 1l6 6 6-6' fill='none' stroke='%2393A3C4' stroke-width='2'/%3E%3C/svg%3E");background-color:rgba(255,255,255,.05)}
+input:focus,select:focus{border-color:var(--green);box-shadow:0 0 0 3px rgba(42,140,255,.25)}
+::placeholder{color:#5E6E8F}
+.packs button,.kinds button,.chips button{background:rgba(255,255,255,.05);border:1px solid var(--line);color:var(--ink);border-radius:12px}
+.packs button.on,.kinds button[aria-pressed=true],.chips button.on{background:var(--gold);border-color:var(--gold);color:#241800}
+.total{background:linear-gradient(135deg,rgba(42,140,255,.16),rgba(255,200,61,.10));border:1px solid rgba(255,255,255,.12);border-radius:16px;padding:14px 16px}
+.total b{color:#fff;font-size:1.6rem}
+.go{height:54px;background:linear-gradient(135deg,#2A8CFF,#1B4FE0);box-shadow:0 16px 30px -14px rgba(42,140,255,.9);font-size:1rem}
+.go:hover:not(:disabled){background:linear-gradient(135deg,#3A98FF,#2459F0)}
+.go:disabled{background:#1C2745;color:#5E6E8F;box-shadow:none}
+.alert{background:rgba(255,107,107,.12)}.notice,.again{background:rgba(42,140,255,.12);color:#BFD8FF}.again button{color:#BFD8FF}
+.trust{border-radius:22px}.trust svg{color:var(--gold)}.trust div{color:var(--ink)}
+.empty{background:rgba(255,255,255,.03);border-color:rgba(255,255,255,.14)}.empty svg{color:var(--gold)}
+.tx .txi{background:rgba(255,255,255,.06);color:var(--gold)}
+.seg{background:rgba(255,255,255,.05)}.seg button{color:var(--muted)}.seg button[aria-pressed=true]{background:var(--green);color:#fff}
+.track button{background:var(--green)}
+.steps b{background:var(--gold);color:#241800}
+.faq details{background:var(--card);border-color:var(--line)}.faq summary:after{color:var(--gold)}
+.why>div{background:var(--card);border-color:var(--line)}
+.dock{background:rgba(16,24,48,.88);-webkit-backdrop-filter:blur(18px);backdrop-filter:blur(18px);box-shadow:0 20px 50px -12px rgba(0,0,0,.8),0 0 0 1px var(--line)}
+.dock .it{color:var(--muted)}.dock .it[aria-current]{background:rgba(42,140,255,.2);color:#fff}
+.dock .star{background:linear-gradient(150deg,#FFD65A,#F29A0D);border-color:#101830}.dock .star svg{color:#3A2400}
+.home-grid{padding-bottom:30px}
+
+/* notifications + wallet + header cleanup */
+.bell{position:relative}
+.bell .dot{position:absolute;top:-3px;right:-3px;min-width:18px;height:18px;padding:0 4px;border-radius:9px;background:#FF4D5E;color:#fff;font:700 .66rem/18px var(--body);text-align:center;font-style:normal;border:2px solid var(--paper)}
+.markread{border:0;background:none;color:var(--green);font:600 .82rem var(--body);cursor:pointer;padding:6px 0}
+.nlist{display:grid;gap:8px}
+.note{display:flex;gap:12px;align-items:flex-start;padding:14px;border-radius:18px;background:var(--card);border:1px solid var(--line);text-decoration:none;color:var(--ink);position:relative}
+.note.new{border-color:rgba(42,140,255,.5);background:linear-gradient(135deg,rgba(42,140,255,.12),var(--card))}
+.note.new:after{content:"";position:absolute;top:16px;right:14px;width:8px;height:8px;border-radius:50%;background:var(--green)}
+.note .ni{flex:none;width:38px;height:38px;border-radius:12px;display:grid;place-items:center;background:rgba(255,200,61,.14);color:var(--gold);font:800 1.05rem var(--body)}
+.note .nb{display:grid;gap:2px;min-width:0}.note small{color:var(--muted)}.note em{font-style:normal;color:#5E6E8F;font-size:.72rem}
+.wallet{background:linear-gradient(135deg,#1B6DFF 0%,#2B3FD6 60%,#4A2FC0 100%);border:0;padding:20px;box-shadow:0 30px 60px -30px rgba(42,100,255,.9);position:relative;overflow:hidden}
+.wallet:before{content:"";position:absolute;right:-40px;top:-60px;width:180px;height:180px;border-radius:50%;background:radial-gradient(circle,rgba(255,200,61,.4),transparent 70%)}
+.wallet>*{position:relative}
+.wallet .wic{background:rgba(255,255,255,.16);color:#fff}
+.wallet .wl{color:#CFE0FF;font-weight:600}
+.wallet .wa{font-size:2rem;color:#fff}
+.wallet .wsub{color:#CFE0FF}
+.wallet .wact .pillbtn{flex:1;min-width:130px}
+.wallet .pillbtn.ghost{background:rgba(255,255,255,.18);color:#fff}
+.banner{min-height:170px}
+body.sub #p-notifications .ph h2{display:none}
+
+/* ---- Account: sign in / sign up / profile ---- */
+#p-account>.wrap>.ph{display:none}
+.authhero{text-align:center;padding:10px 8px 18px}
+.alogo{display:grid;place-items:center;width:68px;height:68px;margin:0 auto 14px;border-radius:22px;background:linear-gradient(145deg,#FFD65A,#F29A0D);color:#3A2400;box-shadow:0 18px 36px -14px rgba(242,154,13,.75)}
+.alogo svg{width:34px;height:34px}
+.authhero h2{font-size:1.8rem;font-weight:800}
+.authhero p{color:var(--muted);margin-top:6px;max-width:19rem;margin-left:auto;margin-right:auto}
+.authcard{padding:18px}
+.authcard .seg{margin-bottom:16px;border-radius:14px}.authcard .seg button{padding:11px 2px;border-radius:11px}
+.f{position:relative;display:block;margin-top:5px}
+.f>svg{position:absolute;left:14px;top:50%;width:19px;height:19px;margin-top:-9.5px;color:#6F7FA3;pointer-events:none}
+.f input{margin:0;padding-left:44px}
+.f .eye{position:absolute;right:4px;top:50%;margin-top:-20px;width:40px;height:40px;border:0;background:none;color:#6F7FA3;display:grid;place-items:center;cursor:pointer}
+.f .eye svg{width:20px;height:20px}.f .eye.on{color:var(--gold)}
+.f .eye+*{display:none}
+.f:has(.eye) input{padding-right:46px}
+.authcard form label{margin-bottom:14px}
+.linkbtn.inline{display:inline;padding:0;border:0;background:none;color:var(--green);font:700 inherit/inherit var(--body);cursor:pointer}
+.meter{display:flex;gap:5px;align-items:center;margin:-4px 0 14px}
+.meter i{flex:1;height:4px;border-radius:2px;background:rgba(255,255,255,.1)}
+.meter span{font-size:.72rem;color:var(--muted);min-width:46px;text-align:right}
+.meter[data-s="1"] i:nth-child(-n+1){background:#FF6B6B}.meter[data-s="2"] i:nth-child(-n+2){background:#FFB020}
+.meter[data-s="3"] i:nth-child(-n+3){background:#7BD88F}.meter[data-s="4"] i{background:#2FD07A}
+.perks{list-style:none;margin:16px 0 14px;padding:0;display:grid;gap:10px}
+.perks li{display:flex;gap:12px;align-items:center;padding:12px 14px;border-radius:18px;background:rgba(255,255,255,.04);border:1px solid var(--line)}
+.perks svg{flex:none;width:38px;height:38px;padding:9px;border-radius:12px;background:rgba(255,200,61,.14);color:var(--gold)}
+.perks span{display:grid;font-size:.8rem;color:var(--muted);line-height:1.35}.perks b{color:var(--ink);font-size:.9rem}
+/* tickets + receipts */
+.tk label{display:block;font-weight:600;font-size:.85rem;margin:0 0 10px}
+.tk input,.tk select,.tk textarea{display:block;width:100%;margin-top:5px;padding:10px 12px;border:1.5px solid var(--line);border-radius:12px;font:inherit;font-size:.95rem;background:var(--white);color:var(--ink)}
+.tk button[type=submit]{border:0;cursor:pointer;width:100%}
+.tkrow{display:grid;width:100%;text-align:left;gap:2px;padding:12px;border:1.5px solid var(--line);border-radius:14px;background:var(--white);margin-bottom:8px;cursor:pointer;font:inherit;color:var(--ink)}
+.tkrow small{color:var(--muted)}.tkrow small.new{color:var(--green);font-weight:700}
+.tkm{padding:10px 12px;border-radius:14px;margin:8px 0;background:var(--tint);white-space:pre-wrap;overflow-wrap:anywhere}
+.tkm.admin{background:var(--forest);color:#fff}.tkm small{display:block;opacity:.7;margin-top:4px}
+.tkbar{display:flex;gap:8px;margin:8px 0}.tkbar button{flex:1;border:1.5px solid var(--forest);background:transparent;color:var(--forest);border-radius:999px;padding:8px 12px;font:600 .85rem var(--body);cursor:pointer}
+.tx .rcpt{grid-column:2/-1;justify-self:start;margin-top:6px;border:1px solid var(--line);background:transparent;color:inherit;border-radius:999px;padding:4px 12px;font:600 .72rem var(--body);cursor:pointer}
+/* photo + invite */
+.avbtn{margin-top:12px;background:transparent;border:1px solid rgba(255,255,255,.4);color:#fff;border-radius:999px;padding:8px 16px;font:600 .85rem var(--body);cursor:pointer}
+.invite{margin-top:14px}.invite h3{margin:0 0 6px}.invrow{display:flex;gap:8px;margin:10px 0 6px}
+.invrow input{flex:1;min-width:0;height:44px;border:1.5px solid var(--line);border-radius:12px;padding:0 12px;font:inherit;font-size:.85rem;background:var(--white);color:var(--ink)}
+.invrow .pillbtn{flex:none;border:0;cursor:pointer}
+/* profile */
+.mecard{background:linear-gradient(135deg,#1B6DFF 0%,#2B3FD6 60%,#4A2FC0 100%);border:0;padding:20px;box-shadow:0 30px 60px -30px rgba(42,100,255,.9)}
+.profile{display:flex;align-items:center;gap:14px}
+.profile>div{display:grid;min-width:0}.profile b{font:800 1.2rem var(--body);color:#fff;overflow:hidden;text-overflow:ellipsis}.profile small{color:#CFE0FF;overflow:hidden;text-overflow:ellipsis}
+.avatar{flex:none;width:58px;height:58px;border-radius:50%;display:grid;place-items:center;background:linear-gradient(145deg,#FFD65A,#F29A0D);color:#3A2400;font:800 1.5rem var(--body);border:3px solid rgba(255,255,255,.35)}
+.mebal{margin-top:18px;padding:14px 16px;border-radius:18px;background:rgba(7,11,22,.28);display:flex;justify-content:space-between;align-items:center}
+.mebal span{color:#CFE0FF;font-weight:600;font-size:.85rem}.mebal b{font:800 1.5rem var(--body);color:#fff}
+.meacts{display:flex;gap:8px;margin-top:12px}.meacts .pillbtn{flex:1}
+.menu{margin-top:14px;display:grid;background:var(--card);border:1px solid var(--line);border-radius:22px;overflow:hidden}
+.menu a,.menu button{display:flex;align-items:center;gap:12px;padding:15px 16px;color:var(--ink);text-decoration:none;font:600 .95rem var(--body);background:none;border:0;border-top:1px solid var(--line);cursor:pointer;text-align:left;width:100%}
+.menu>:first-child{border-top:0}
+.menu svg{width:22px;height:22px;color:var(--gold);flex:none}.menu a svg:last-child{width:18px;height:18px;color:#5E6E8F}
+.menu span{flex:1}.menu em{font-style:normal;background:#FF4D5E;color:#fff;font-size:.7rem;font-weight:700;border-radius:10px;padding:2px 8px}
+.menu .out,.menu .out svg{color:#FF7B86}
+.go,.pillbtn.dark,.pillbtn.ghost{color:#fff}.go:disabled{color:#5E6E8F}
+
+/* quick actions */
+.dock .star{border:6px solid #101830;cursor:pointer;padding:0;font:inherit;transition:transform .2s}
+.dock .star[aria-expanded=true]{transform:translateX(-50%) rotate(72deg)}
+.qback{position:fixed;inset:0;z-index:48;background:rgba(5,9,22,.6)}
+.qsheet{position:fixed;left:12px;right:12px;bottom:calc(112px + env(safe-area-inset-bottom,0px));z-index:49;max-width:420px;margin:0 auto;display:grid;gap:4px;padding:8px;border-radius:26px;background:#141D3A;box-shadow:0 24px 60px -10px rgba(0,0,0,.85),0 0 0 1px rgba(255,255,255,.1);animation:qup .18s ease-out}
+@keyframes qup{from{opacity:0;transform:translateY(12px)}to{opacity:1;transform:none}}
+.qsheet a{display:flex;align-items:center;gap:14px;padding:11px 12px;border-radius:18px;text-decoration:none;color:#fff}
+.qsheet a:active,.qsheet a:hover{background:rgba(255,255,255,.07)}
+.qsheet .qi{width:44px;height:44px;border-radius:14px;display:grid;place-items:center;background:linear-gradient(150deg,#FFD65A,#F29A0D);color:#3A2400;flex:none}
+.qsheet .qi svg{width:22px;height:22px}
+.qsheet b{display:block;font:700 .95rem var(--body)}
+.qsheet small{display:block;color:#9FB0D6;font-size:.78rem}
+@media (prefers-reduced-motion:reduce){.qsheet{animation:none}.dock .star{transition:none}}
+
+/* fixes: dropdown arrow, support card colours */
+select{background-repeat:no-repeat;background-position:right 14px center;background-size:14px 9px;padding-right:38px;color:#fff}
+select option{background:#141D3A;color:#fff}
+.contact{background:linear-gradient(135deg,#16224A,#1B3A8C 60%,#2A6BFF);border:1px solid rgba(255,255,255,.14);box-shadow:0 18px 40px -20px rgba(42,107,255,.7)}
+.contact h2{color:#fff}.contact p{color:#DCE6FF}
+.pend{display:grid;gap:10px;margin-top:14px}
+.pend .it2{background:rgba(255,255,255,.05);border:1px solid var(--line);border-radius:16px;padding:12px}
+.pend dl{margin:8px 0 10px}
+.pend .row{display:flex;gap:8px}
+.pend .row button{flex:1;height:42px;border-radius:12px;border:1px solid var(--line);background:rgba(255,255,255,.06);color:#fff;font:700 .9rem var(--body);cursor:pointer}
+.pend .row button.warn{border-color:rgba(255,107,107,.5);color:#FF9B9B}
+.feeline{display:flex;justify-content:space-between;font-size:.86rem;color:#BFD0F2;padding:2px 2px 10px}
+
+.bankpick{position:relative}
+.banklist{list-style:none;margin:-4px 0 12px;padding:4px;background:var(--card,var(--white));border:1.5px solid var(--line);border-radius:14px;max-height:230px;overflow:auto;box-shadow:0 18px 30px -18px rgba(0,0,0,.6)}
+.banklist button{display:block;width:100%;text-align:left;padding:11px 12px;border:0;background:transparent;color:var(--ink);font:600 .9rem var(--body);border-radius:10px;cursor:pointer}
+.banklist button:hover,.banklist button:focus-visible{background:var(--tint)}
+.banklist .none{padding:12px;color:var(--muted);font-size:.85rem}
+.acctname{margin:-2px 0 12px;padding:10px 12px;border-radius:12px;font-weight:700;font-size:.88rem;background:var(--tint);color:var(--ink)}
+.acctname.ok:before{content:"\2713  ";color:#2BC27D}
+.acctname.bad{color:var(--red);font-weight:600}
+.acctname.wait{color:var(--muted);font-weight:500}
+.sellsteps{display:flex;gap:6px;margin:0 0 14px}
+.sellsteps span{flex:1;text-align:center;font:600 .75rem var(--body);padding:8px 4px;border-radius:999px;background:var(--tint);color:var(--muted)}
+.sellsteps span.on{background:var(--gold);color:#241800}
+.sellsum{display:flex;justify-content:space-between;align-items:center;gap:10px;padding:12px 14px;border-radius:14px;background:var(--tint);margin:0 0 14px;font-weight:600;font-size:.88rem}
+.sellsum b{font:800 1.3rem var(--display);letter-spacing:-.02em}
+.linkbtn{display:block;margin:10px auto 0;background:none;border:0;color:var(--muted);font:600 .85rem var(--body);cursor:pointer;padding:6px 12px}
+.ucard{display:flex;align-items:center;gap:12px;margin:-2px 0 12px;padding:10px 12px;border-radius:14px;background:var(--tint);border:1px solid var(--line)}
+.ucard .av{flex:none;width:40px;height:40px;border-radius:50%;display:grid;place-items:center;background:linear-gradient(135deg,#7a4dff,#3f2bd1);color:#fff;font:800 1rem var(--body)}
+.ucard .un{min-width:0;flex:1}
+.ucard .un b{display:block;font-size:.95rem;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.ucard .un span{color:var(--muted);font-size:.8rem}
+.ucard .vf{flex:none;font:700 .72rem var(--body);color:#2BC27D;background:rgba(43,194,125,.16);padding:4px 9px;border-radius:999px}
+.ucard.wait,.ucard.bad{display:block;font-size:.85rem;font-weight:600}
+.ucard.wait{color:var(--muted);font-weight:500}
+.ucard.bad{color:var(--red)}
+/* ---------- Bottom navigation: flush bar, curved notch around the star, gold top marker on the active tab ---------- */
+.dock{left:0;right:0;bottom:0;border-radius:0;display:grid;grid-template-columns:1fr 1fr 84px 1fr 1fr;align-items:stretch;padding:0 6px env(safe-area-inset-bottom,0px);background:none;border:0;box-shadow:none;-webkit-backdrop-filter:none;backdrop-filter:none}
+.dock::before{content:"";position:absolute;inset:0;z-index:-1;background:#0D1530;border-top:1px solid rgba(255,255,255,.09);-webkit-mask:radial-gradient(circle 40px at 50% 0,transparent 39px,#000 40px);mask:radial-gradient(circle 40px at 50% 0,transparent 39px,#000 40px)}
+.dock .it{position:relative;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:4px;min-height:58px;padding:9px 2px 6px;border-radius:0;background:none;color:#8191B5;font:600 .68rem/1 var(--body);letter-spacing:.01em;transition:color .18s}
+.dock .it svg{width:24px;height:24px;transition:transform .18s}
+.dock .it:active svg{transform:scale(.86)}
+.dock .it[aria-current]{background:none;color:#fff}
+.dock .it[aria-current] svg{color:var(--gold)}
+.dock .it[aria-current]::before{content:"";position:absolute;top:0;left:50%;width:26px;height:3px;margin-left:-13px;border-radius:0 0 3px 3px;background:var(--gold)}
+.dock .mid{position:relative;height:auto}
+.dock .star{width:62px;height:62px;top:-31px;border:0;background:linear-gradient(150deg,#FFD65A,#F29A0D);box-shadow:0 10px 24px -6px rgba(242,154,13,.55),inset 0 0 0 1px rgba(255,255,255,.18)}
+.dock .star svg{width:27px;height:27px;color:#3A2400}
+body{padding-bottom:calc(80px + env(safe-area-inset-bottom,0px))}
+.qsheet{bottom:calc(88px + env(safe-area-inset-bottom,0px))}
+
+/* deposit details window */
+.dmodal{position:fixed;inset:0;z-index:80;display:flex;align-items:flex-end;justify-content:center}
+.dmodal[hidden]{display:none}
+.dback{position:absolute;inset:0;background:rgba(4,8,20,.72)}
+.dsheet{position:relative;width:100%;max-width:460px;max-height:92vh;overflow:auto;padding:18px 16px calc(20px + env(safe-area-inset-bottom,0px));border-radius:28px 28px 0 0;background:#111A36;box-shadow:0 -20px 60px rgba(0,0,0,.6),0 0 0 1px rgba(255,255,255,.1);animation:dup .2s ease-out}
+@keyframes dup{from{transform:translateY(30px);opacity:0}to{transform:none;opacity:1}}
+.dhead{display:flex;align-items:center;justify-content:space-between}
+.dhead h3{font:800 1.15rem var(--body);color:#fff}
+.dx{width:38px;height:38px;border-radius:50%;border:1px solid var(--line);background:rgba(255,255,255,.06);color:#fff;font-size:1rem;cursor:pointer}
+.dsub{color:#A9B8DB;font-size:.88rem;margin:6px 0 14px}
+.drow{display:flex;align-items:center;justify-content:space-between;gap:12px;width:100%;margin:0 0 8px;padding:12px 14px;border-radius:16px;border:1px solid var(--line);background:rgba(255,255,255,.05);color:#fff;text-align:left;cursor:pointer;font-family:var(--body)}
+.drow:active{background:rgba(255,255,255,.1)}
+.drow span{min-width:0}
+.drow small{display:block;color:#93A5CF;font-size:.76rem;margin-bottom:2px}
+.drow b{display:block;font-size:1rem;font-weight:700;overflow-wrap:anywhere}
+.drow.big b{font-size:1.3rem;letter-spacing:.02em}
+.dcopy{flex:none;font:700 .78rem var(--body);font-style:normal;color:#FFD65A;background:rgba(255,198,60,.13);border-radius:999px;padding:7px 13px}
+.dcopy.done{color:#2BC27D;background:rgba(43,194,125,.16)}
+.dnote{color:#A9B8DB;font-size:.84rem;margin:6px 2px}
+.dstatus{display:flex;align-items:center;gap:8px;color:#CFE0FF;font-size:.88rem;margin:8px 2px 12px}
+.dstatus .dot{width:9px;height:9px;border-radius:50%;background:#FFC83C;animation:dpulse 1.4s infinite}
+@keyframes dpulse{50%{opacity:.3}}
+.dcancel{display:block;width:100%;margin-top:10px;height:46px;border-radius:14px;border:1px solid rgba(255,107,107,.5);background:none;color:#FF9B9B;font:700 .95rem var(--body);cursor:pointer}
+.pend .ptitle{font:800 1rem var(--body);margin:0 0 8px;color:#fff}
+.pend .it2 .top{display:flex;justify-content:space-between;align-items:baseline;gap:8px}
+.pend .it2 .tag{font:700 .72rem var(--body);color:#FFD65A;background:rgba(255,198,60,.13);padding:4px 9px;border-radius:999px;white-space:nowrap}
+.ucard .av{position:relative;overflow:hidden}
+.ucard .av img{position:absolute;inset:0;width:100%;height:100%;object-fit:cover;border-radius:50%}
+@media (prefers-reduced-motion:reduce){.dsheet{animation:none}.dstatus .dot{animation:none}}
+</style>
+<div class="dmodal" id="dep-modal" hidden role="dialog" aria-modal="true" aria-labelledby="dep-title">
+  <div class="dback" id="dep-back"></div>
+  <div class="dsheet">
+    <div class="dhead"><h3 id="dep-title">Pay to this account</h3><button type="button" class="dx" id="dep-x" aria-label="Close">&#10005;</button></div>
+    <p class="dsub">Send exactly this amount from your bank app. Your wallet is credited by itself when the payment arrives.</p>
+    <button type="button" class="drow big" data-k="amount"><span><small>Amount to transfer</small><b id="dep-amount"></b></span><i class="dcopy">Copy</i></button>
+    <button type="button" class="drow" data-k="bank"><span><small>Bank</small><b id="dep-bank"></b></span><i class="dcopy">Copy</i></button>
+    <button type="button" class="drow big" data-k="number"><span><small>Account number</small><b id="dep-number"></b></span><i class="dcopy">Copy</i></button>
+    <button type="button" class="drow" data-k="name"><span><small>Account name</small><b id="dep-name"></b></span><i class="dcopy">Copy</i></button>
+    <p class="dnote" id="dep-note"></p>
+    <p class="dstatus"><span class="dot"></span><span id="dep-status">Waiting for your payment...</span></p>
+    <button type="button" class="go" id="dep-check">I have paid, check now</button>
+    <button type="button" class="dcancel" id="dep-cancel">Cancel this deposit</button>
+  </div>
+</div>
+<script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.45.4/dist/umd/supabase.min.js"></script>
+<script src="/app.js"></script>
+</head>
+<body class="home">
+
+<header class="appbar"><div class="wrap top">
+  <button class="round back" id="back" type="button" aria-label="Back"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M15 5l-7 7 7 7"/></svg></button>
+  <a class="brand" href="#home" aria-label="StarCash home"><span class="logo"><svg viewBox="0 0 64 64" aria-hidden="true"><defs><linearGradient id="lg" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#FFE45C"/><stop offset="1" stop-color="#EE9A0C"/></linearGradient></defs><g transform="rotate(-25 32 36)"><ellipse cx="32" cy="36" rx="30" ry="9.5" fill="none" stroke="url(#lg)" stroke-width="3"/></g><polygon points="25.0,7.5 34.7,20.5 50.8,19.0 41.4,32.2 47.8,47.1 32.4,42.2 20.2,52.9 20.0,36.8 6.1,28.5 21.5,23.3" fill="url(#lg)" stroke="url(#lg)" stroke-width="5" stroke-linejoin="round"/><g transform="rotate(-25 32 36)"><path d="M2 36A30 9.5 0 0 0 62 36" fill="none" stroke="url(#lg)" stroke-width="3.4" stroke-linecap="round"/></g><path d="M19 31.5L43 22l-6 21-6.5-6-4 3.5-.5-6.5z" fill="#fff"/></svg></span><span class="wm"><b>Star<i>Cash</i></b><small>Buy Stars · Sell Stars · Premium</small></span></a>
+  <span class="ptitle" id="ptitle"></span>
+  <nav class="dnav" aria-label="Main"><a href="#home" data-nav="home">Home</a><a href="#orders" data-nav="orders">Orders</a><a href="#support" data-nav="support">Support</a><a href="#account" data-nav="account">Account</a></nav>
+  <a class="round bell" id="bell" href="#notifications" aria-label="Notifications"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M6 17h12l-1.6-2.4V10a4.4 4.4 0 00-8.8 0v4.6z"/><path d="M10 20a2 2 0 004 0"/></svg><i class="dot" id="bell-n" hidden>0</i></a>
+</div></header>
+
+<!-- ================= HOME ================= -->
+<main class="page" id="p-home">
+  <div class="wrap">
+    <div class="home-grid">
+
+      <section class="banner">
+        <h1>Get Telegram Stars &amp; Premium</h1>
+        <p>Buy, sell and gift in Naira. Simple checkout, clear prices, every order tracked.</p>
+        <svg viewBox="0 0 170 158" aria-hidden="true">
+          <defs>
+            <linearGradient id="ph1" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#7FE3F5"/><stop offset="1" stop-color="#1F6FD8"/></linearGradient>
+            <radialGradient id="co1" cx=".35" cy=".3" r=".9"><stop offset="0" stop-color="#FFE27A"/><stop offset=".6" stop-color="#F5B83D"/><stop offset="1" stop-color="#C98A0A"/></radialGradient>
+            <linearGradient id="co2" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#2FA874"/><stop offset="1" stop-color="#0B3D2A"/></linearGradient>
+          </defs>
+          <circle cx="104" cy="80" r="62" fill="#fff" opacity=".45"/>
+          <g transform="rotate(12 100 70)"><rect x="70" y="14" width="58" height="108" rx="13" fill="#173B7A"/><rect x="74" y="18" width="50" height="100" rx="10" fill="url(#ph1)"/><rect x="88" y="21" width="22" height="5" rx="2.5" fill="#173B7A"/><path d="M85 72l32-13-5 29-10-8-6 6 1-9z" fill="#fff"/></g>
+          <circle cx="50" cy="90" r="38" fill="url(#co1)"/><circle cx="50" cy="90" r="30" fill="none" stroke="#C98A0A" stroke-opacity=".55" stroke-width="2"/>
+          <polygon points="50,68 55.6,82 70.5,83 59,92.6 62.8,107 50,99 37.2,107 41,92.6 29.5,83 44.4,82" fill="#FFF1B8" stroke="#E0A21B" stroke-width="2" stroke-linejoin="round"/>
+          <circle cx="138" cy="116" r="19" fill="url(#co2)" stroke="#fff" stroke-width="3"/>
+          <path d="M127 121l3-12 6 6 3-8 3 8 6-6 3 12z" fill="#F5B83D"/>
+          <circle cx="30" cy="40" r="3" fill="#F5B83D"/><circle cx="150" cy="30" r="2.5" fill="#fff"/><circle cx="14" cy="120" r="2.5" fill="#fff"/>
+        </svg>
+      </section>
+
+      <section class="wallet" id="walletcard">
+        <span class="wic"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3" y="6" width="18" height="14" rx="3"/><path d="M3 10h18"/><path d="M16 15h2"/></svg></span>
+        <span class="wl" id="w-label">My Wallet Balance</span>
+        <span class="wa" id="w-amount">&#8358;0.00</span>
+        <span class="wsub" id="w-sub">NGN wallet</span>
+        <div class="wact" id="w-actions"></div>
+      </section>
+
+      <section class="calc" id="calc">
+        <h2 class="ctitle">What would you like to do?</h2>
+        <div class="tabs">
+          <button type="button" data-tab="buy" aria-pressed="true"><span class="ti"><svg viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M12 2.5l2.9 6.2 6.7.7-5 4.5 1.4 6.6L12 17.1 6 20.5l1.4-6.6-5-4.5 6.7-.7z"/></svg></span>Buy</button>
+          <button type="button" data-tab="sell" aria-pressed="false"><span class="ti"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M7 7h12l-3-3M17 17H5l3 3"/></svg></span>Sell</button>
+          <button type="button" data-tab="premium" aria-pressed="false"><span class="ti"><svg viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M3 8l4.5 4L12 5l4.5 7L21 8l-2 11H5z"/></svg></span>Premium</button>
+          <button type="button" data-tab="gift" aria-pressed="false"><span class="ti"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3" y="8" width="18" height="4" rx="1"/><path d="M12 8v13M5 12v8h14v-8M12 8c-2-4-6-3-5 0 .6 1.5 5 0 5 0zm0 0c2-4 6-3 5 0-.6 1.5-5 0-5 0z"/></svg></span>Gift</button>
+        </div>
+        <div class="again" id="again" hidden><button type="button" id="againgo"></button><button type="button" id="againclr" aria-label="Forget my last order" title="Forget">&times;</button></div>
+        <div class="slot"></div>
+        <form id="buy" data-kind="stars">
+          <label>Telegram username<input name="username" placeholder="@username" autocapitalize="none" autocomplete="off" required></label>
+          <label>Number of Stars<input name="stars" type="number" inputmode="numeric" min="50" max="100000" value="100" required></label>
+          <div class="packs"><button type="button">50</button><button type="button">100</button><button type="button">500</button><button type="button">1000</button></div>
+          <p class="total"><span>You pay</span><b id="buy-total">...</b></p>
+          <button class="go" disabled>Continue to payment</button>
+          <p class="small center">Rate: <span id="buy-rate">...</span> per Star. The exact amount is shown before you pay.</p>
+        </form>
+        <form id="sell" data-kind="sell" hidden>
+          <div class="sellsteps" id="sell-steps"><span class="on">1. Amount</span><span>2. Payout</span></div>
+          <div id="sell-s1">
+            <label>Your Telegram username<input name="username" placeholder="@username" autocapitalize="none" autocomplete="off" required></label>
+            <label>Number of Stars<input name="stars" type="number" inputmode="numeric" min="50" max="1000000" value="100" required></label>
+            <div class="packs"><button type="button">50</button><button type="button">100</button><button type="button">500</button><button type="button">1000</button></div>
+            <p class="total"><span>You receive</span><b id="sell-total">...</b></p>
+            <button class="go" type="button" id="sell-next" disabled>Continue</button>
+            <p class="small center">Rate: <span id="sell-rate">...</span> per Star. The exact amount is shown before you send Stars.</p>
+          </div>
+          <div id="sell-s2" hidden>
+            <div class="sellsum"><span id="sell-sum-label">You receive</span><b id="sell-sum-total"></b></div>
+            <div class="bankpick" id="sell-bankpick">
+              <label>Bank<input name="bankSearch" type="text" autocomplete="off" placeholder="Search your bank, for example Opay"></label>
+              <ul class="banklist" id="sell-banklist" role="listbox" aria-label="Banks" hidden></ul>
+            </div>
+            <input type="hidden" name="bankCode"><input type="hidden" name="bankName"><input type="hidden" name="accountName">
+            <label>Account number<input name="accountNumber" type="text" inputmode="numeric" maxlength="10" autocomplete="off" placeholder="10 digits"></label>
+            <label id="sell-manual" hidden>Account name<input name="accountNameManual" maxlength="100" autocomplete="off"></label>
+            <div class="acctname" id="sell-acctname" aria-live="polite" hidden></div>
+            <button class="go" disabled>Create sell order</button>
+            <button type="button" class="linkbtn" id="sell-back">Back</button>
+          </div>
+        </form>
+        <form id="premium" data-kind="premium" hidden>
+          <label>Telegram username<input name="username" placeholder="@username" autocapitalize="none" autocomplete="off" required></label>
+          <label>Plan<select name="months" id="plans"></select></label>
+          <button class="go" disabled>Continue to payment</button>
+          <p class="small center">The exact amount is shown before you pay.</p>
+        </form>
+        <form id="gift" data-kind="stars" hidden>
+          <p class="small giftintro">Send Stars or Premium to a friend. They receive it on Telegram and you pay in Naira.</p>
+          <div class="kinds"><button type="button" data-gk="stars" aria-pressed="true">Gift Stars</button><button type="button" data-gk="premium" aria-pressed="false">Gift Premium</button></div>
+          <label>Friend's Telegram username<input name="username" placeholder="@friend" autocapitalize="none" autocomplete="off" required></label>
+          <div id="gift-stars">
+            <label>Number of Stars<input name="stars" type="number" inputmode="numeric" min="50" max="100000" value="100" required></label>
+            <div class="packs"><button type="button">50</button><button type="button">100</button><button type="button">500</button><button type="button">1000</button></div>
+          </div>
+          <div id="gift-premium" hidden>
+            <label>Plan<select name="months" id="gift-plans" disabled></select></label>
+          </div>
+          <p class="total"><span>You pay</span><b id="gift-total">...</b></p>
+          <button class="go" disabled>Send gift</button>
+          <p class="small center">Premium cannot be gifted to someone whose Premium is still active.</p>
+        </form>
+      </section>
+
+      <section class="trust" aria-label="Why StarCash">
+        <div><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 10l9-6 9 6M5 10v8M9 10v8M15 10v8M19 10v8M3 20h18"/></svg>Naira payments</div>
+        <div><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 12V4h8l10 10-8 8z"/><circle cx="7.5" cy="8.5" r="1.2"/></svg>Clear pricing</div>
+        <div><svg viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M13 2L4 14h6l-1 8 9-12h-6z"/></svg>Fast processing</div>
+        <div><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M6 3h12v18l-3-2-3 2-3-2-3 2z"/><path d="M9 8h6M9 12h6"/></svg>Order tracking</div>
+      </section>
+
+      <section class="activity">
+        <h2 class="sec">Recent activity</h2>
+        <div class="empty" id="act-empty">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M6 3h12v18l-3-2-3 2-3-2-3 2z"/><path d="M9 8h6M9 12h6"/></svg>
+          <h3 id="act-title">Track an order</h3>
+          <p id="act-text">Paste your order link to see its status.</p>
+          <a class="pillbtn dark" href="#orders" id="act-btn">Track order</a>
+        </div>
+        <div class="txbox" id="act-list" hidden></div>
+      </section>
+    </div>
+  </div>
+</main>
+
+<!-- ================= ORDERS ================= -->
+<main class="page" id="p-orders" hidden>
+  <div class="wrap narrow pad">
+    <div class="ph" style="margin-bottom:14px"><h2>Orders</h2><p>Follow an order from payment to delivery.</p></div>
+    <div class="slot"></div>
+    <div class="card track">
+      <h2>Already placed an order?</h2>
+      <p>Paste your order link to see its status.</p>
+      <form id="trackform"><input id="tracktoken" placeholder="Paste order link" autocomplete="off" required><button>Track</button></form>
+    </div>
+    <h2 class="sec" style="margin-top:22px">How an order works</h2>
+    <ol class="steps">
+      <li><b>1</b><h3>Enter your details</h3><p>Type your Telegram username. No account needed.</p></li>
+      <li><b>2</b><h3>Choose your amount</h3><p>Pick buy, sell or Premium and review the final price.</p></li>
+      <li><b>3</b><h3>Confirm and track</h3><p>Follow the payment steps. Your private order page shows every status change.</p></li>
+    </ol>
+  </div>
+</main>
+
+<!-- ================= SUPPORT ================= -->
+<main class="page" id="p-support" hidden>
+  <div class="wrap narrow pad">
+    <div class="ph" style="margin-bottom:14px"><h2>Support</h2></div>
+    <div class="slot"></div>
+    <div class="card tk" id="tk-card" hidden>
+      <h2>My support tickets</h2>
+      <p class="small">Tell us what went wrong. Our reply appears here.</p>
+      <div id="tk-list"></div>
+      <div id="tk-thread" hidden></div>
+      <form id="tk-form">
+        <label>What is it about?<select name="category"><option>Order</option><option>Deposit</option><option>Withdrawal</option><option>Account</option><option>Other</option></select></label>
+        <label>Order or reference number (optional)<input name="orderRef" maxlength="60"></label>
+        <label>Subject<input name="subject" maxlength="80" required></label>
+        <label>Message<textarea name="message" maxlength="1000" rows="4" required></textarea></label>
+        <button class="pillbtn gold" type="submit">Send ticket</button>
+      </form>
+    </div>
+    <p class="small" id="tk-off" style="margin:0 0 12px">Sign in to send a support ticket from here. You can also message us on Telegram below.</p>
+    <div class="contact">
+      <h2>Need help with an order?</h2>
+      <p>Message us on Telegram and include your order link.</p>
+      <a class="pillbtn gold" id="support" hidden>Message us on Telegram</a>
+      <p id="support-empty" hidden>Telegram support is not available right now. Your order page shows the latest status.</p>
+    </div>
+    <h2 class="sec" style="margin-top:22px">Questions</h2>
+    <div class="faq">
+      <details><summary>What are Telegram Stars?</summary><p>Stars are Telegram's in-app currency for digital goods and services.</p></details>
+      <details><summary>How long does delivery take?</summary><p>We send your order after we confirm your payment. Your order page shows the progress.</p></details>
+      <details><summary>How can I pay or get paid?</summary><p>By bank transfer in Naira. If you sell Stars, we pay the bank account you enter.</p></details>
+      <details><summary>Can I buy for someone else?</summary><p>Yes. Enter their Telegram username instead of yours, and Stars or Premium go to them. Premium cannot be gifted to someone whose Premium is still active.</p></details>
+      <details><summary>What if my order fails?</summary><p>Message us on Telegram with your order number.</p></details>
+    </div>
+    <h2 class="sec" style="margin-top:22px">Why shop with StarCash</h2>
+    <div class="why">
+      <div><h3>Naira payments</h3><p>Pay or get paid by normal bank transfer. No card needed.</p></div>
+      <div><h3>Clear pricing</h3><p>See the exact Naira amount before you pay. No surprises.</p></div>
+      <div><h3>Fast processing</h3><p>Orders are handled as soon as your payment is confirmed.</p></div>
+      <div><h3>Simple checkout</h3><p>Enter your username, pick an amount and pay. That is all.</p></div>
+      <div><h3>Transparent orders</h3><p>Every order has its own page showing each status change.</p></div>
+      <div><h3>Reliable support</h3><p>Stuck? Message us on Telegram with your order link.</p></div>
+    </div>
+  </div>
+</main>
+
+<!-- ================= ACCOUNT ================= -->
+<main class="page" id="p-account" hidden>
+  <div class="wrap narrow pad">
+    <div class="ph"><h2>Account</h2></div>
+    <div class="slot"></div>
+
+    <form class="card" id="resetform" hidden style="margin-bottom:14px">
+      <h3>Set a new password</h3>
+      <label style="margin-top:10px">New password<span class="f"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="4" y="10" width="16" height="10" rx="3"/><path d="M8 10V7a4 4 0 018 0v3"/></svg><input name="password" type="password" minlength="6" autocomplete="new-password" placeholder="At least 6 characters" required></span></label>
+      <button class="go">Save password</button>
+    </form>
+
+    <div class="card" id="acct-off" hidden>
+      <h3>Wallet accounts are not switched on yet</h3>
+      <p class="small" style="margin-top:6px">You can still buy, sell and track orders without an account.</p>
+    </div>
+
+    <div class="authwrap" id="acct-in" hidden>
+      <div class="authhero">
+        <span class="alogo"><svg viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M12 2.5l2.9 6.2 6.7.7-5 4.5 1.4 6.6L12 17.1 6 20.5l1.4-6.6-5-4.5 6.7-.7z"/></svg></span>
+        <h2 id="auth-title">Welcome back</h2>
+        <p id="auth-sub">Sign in to use your wallet and see your orders.</p>
+      </div>
+      <div class="card authcard">
+        <div class="seg" role="group" aria-label="Sign in or create account">
+          <button type="button" data-auth="login" aria-pressed="true">Sign in</button>
+          <button type="button" data-auth="register" aria-pressed="false">Create account</button>
+        </div>
+        <form id="loginform">
+          <label>Email<span class="f"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3" y="5" width="18" height="14" rx="3"/><path d="M3 8l9 6 9-6"/></svg><input name="email" type="email" autocomplete="email" inputmode="email" placeholder="you@email.com" required></span></label>
+          <label>Password<span class="f"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="4" y="10" width="16" height="10" rx="3"/><path d="M8 10V7a4 4 0 018 0v3"/></svg><input name="password" type="password" autocomplete="current-password" placeholder="Your password"  required><button class="eye" type="button" aria-label="Show password"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M2 12s4-7 10-7 10 7 10 7-4 7-10 7S2 12 2 12z"/><circle cx="12" cy="12" r="3"/></svg></button></span></label>
+          <p class="small" style="text-align:right;margin:-6px 0 14px"><button type="button" class="linkbtn inline" id="forgot">Forgot password?</button></p>
+          <button class="go">Sign in</button>
+          <p class="small center">New here? <button type="button" class="linkbtn inline" data-switch="register">Create an account</button></p>
+        </form>
+        <form id="regform" hidden>
+          <label>Full name<span class="f"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="8" r="4"/><path d="M4 21c0-4 4-6 8-6s8 2 8 6"/></svg><input name="name" autocomplete="name" maxlength="80" placeholder="Your full name" required></span></label>
+          <label>Email<span class="f"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3" y="5" width="18" height="14" rx="3"/><path d="M3 8l9 6 9-6"/></svg><input name="email" type="email" autocomplete="email" inputmode="email" placeholder="you@email.com" required></span></label>
+          <label>Password<span class="f"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="4" y="10" width="16" height="10" rx="3"/><path d="M8 10V7a4 4 0 018 0v3"/></svg><input name="password" type="password" autocomplete="new-password" placeholder="At least 6 characters" minlength="6" required><button class="eye" type="button" aria-label="Show password"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M2 12s4-7 10-7 10 7 10 7-4 7-10 7S2 12 2 12z"/><circle cx="12" cy="12" r="3"/></svg></button></span></label>
+          <div class="meter" id="meter" aria-hidden="true"><i></i><i></i><i></i><i></i><span id="meter-t"></span></div>
+          <label>Confirm password<span class="f"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="4" y="10" width="16" height="10" rx="3"/><path d="M8 10V7a4 4 0 018 0v3"/></svg><input id="regconfirm" type="password" autocomplete="new-password" placeholder="Type it again" required></span></label>
+          <p class="alert" id="regerr" hidden></p>
+          <button class="go">Create account</button>
+          <p class="small center">Already have an account? <button type="button" class="linkbtn inline" data-switch="login">Sign in</button></p>
+        </form>
+      </div>
+      <ul class="perks">
+        <li><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3" y="6" width="18" height="14" rx="3"/><path d="M3 10h18"/></svg><span><b>Fund once, pay fast</b>Top up your wallet and skip repeat transfers.</span></li>
+        <li><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M6 3h12v18l-3-2-3 2-3-2-3 2z"/><path d="M9 8h6M9 12h6"/></svg><span><b>Order history</b>Every purchase and top-up in one place.</span></li>
+        <li><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="4" y="10" width="16" height="10" rx="3"/><path d="M8 10V7a4 4 0 018 0v3"/></svg><span><b>Private wallet</b>Only you can see your balance.</span></li>
+      </ul>
+      <p class="small center">Guests can still order with just a Telegram username.</p>
+    </div>
+
+    <div id="acct-me" hidden>
+      <div class="card mecard">
+        <div class="profile"><span class="avatar" id="me-avatar"></span><div><b id="me-name"></b><small id="me-email"></small></div></div>
+        <div class="mebal"><span>Wallet balance</span><b id="me-balance">...</b></div>
+        <div class="meacts"><a class="pillbtn gold" href="#fund">Fund wallet</a><a class="pillbtn ghost" href="#home">Buy Stars</a></div>
+        <button type="button" class="avbtn" id="av-btn">Change photo</button><input type="file" id="av-file" accept="image/png,image/jpeg,image/webp" hidden>
+      </div>
+      <div class="card invite" id="invite" hidden>
+        <h3>Invite friends, earn ₦<span id="inv-amt">100</span></h3>
+        <p class="small">Share your link. When a signed-in friend you invited finishes their first order, ₦<span id="inv-amt2">100</span> goes to your wallet. Very small orders may not qualify.</p>
+        <div class="invrow"><input id="inv-link" readonly aria-label="Your invite link"><button type="button" class="pillbtn gold" id="inv-copy">Copy</button></div>
+        <p class="small" id="inv-stats"></p>
+      </div>
+      <div class="menu">
+        <a href="#orders"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M6 3h12v18l-3-2-3 2-3-2-3 2z"/><path d="M9 8h6M9 12h6"/></svg><span>My orders</span><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M9 6l6 6-6 6"/></svg></a>
+        <a href="#notifications"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M6 17h12l-1.6-2.4V10a4.4 4.4 0 00-8.8 0v4.6z"/><path d="M10 20a2 2 0 004 0"/></svg><span>Notifications</span><em id="me-nn" hidden></em><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M9 6l6 6-6 6"/></svg></a>
+        <a href="#support"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 14v-2a8 8 0 0116 0v2"/><rect x="3" y="14" width="4" height="6" rx="2"/><rect x="17" y="14" width="4" height="6" rx="2"/></svg><span>Help &amp; support</span><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M9 6l6 6-6 6"/></svg></a>
+        <button type="button" id="signout" class="out"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M9 4H5v16h4M16 8l4 4-4 4M20 12H9"/></svg><span>Sign out</span></button>
+      </div>
+      <h2 class="sec" style="margin-top:22px">Wallet activity</h2>
+      <div class="empty" id="me-empty" hidden><h3>No wallet activity yet</h3><p>Fund your wallet to get started.</p></div>
+      <div class="txbox" id="me-list" hidden></div>
+    </div>
+  </div>
+</main>
+
+<!-- ================= NOTIFICATIONS ================= -->
+<main class="page" id="p-notifications" hidden>
+  <div class="wrap narrow pad">
+    <div class="ph" style="margin-bottom:14px;display:flex;justify-content:space-between;align-items:flex-end"><div><h2>Notifications</h2><p>Wallet and order updates.</p></div><button type="button" class="markread" id="markread">Mark all read</button></div>
+    <div class="slot"></div>
+    <div class="nlist" id="nlist"></div>
+    <div class="empty" id="nempty"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M6 17h12l-1.6-2.4V10a4.4 4.4 0 00-8.8 0v4.6z"/><path d="M10 20a2 2 0 004 0"/></svg><h3>You're all caught up</h3><p>Wallet funding, order updates and offers will show here.</p></div>
+  </div>
+</main>
+
+<!-- ================= FUND WALLET ================= -->
+<main class="page" id="p-fund" hidden>
+  <div class="wrap narrow pad">
+    <div class="slot"></div>
+    <div class="card" id="fund-off" hidden>
+      <h3>Sign in to fund your wallet</h3>
+      <p class="small" style="margin:6px 0 12px">Funding is available to signed-in accounts.</p>
+      <a class="pillbtn dark" href="#account">Sign in</a>
+    </div>
+    <div class="card" id="fund-on" hidden>
+      <h2 class="ctitle">Add money</h2>
+      <p class="small" style="margin:-6px 2px 12px">Current balance: <b id="fund-balance">...</b></p>
+      <div class="pend" id="fund-pending" hidden></div>
+      <form id="fundform">
+        <label>Amount (NGN)<input name="amount" type="number" inputmode="numeric" min="1000" max="200000" step="1" placeholder="From 1,000 to 200,000" required></label>
+        <div class="chips"><button type="button">1000</button><button type="button">2000</button><button type="button">5000</button><button type="button">10000</button></div>
+        <div class="feeline"><span>Bank charges (payment fee)</span><b id="fee-dep">&#8358;0</b></div>
+        <div class="feeline"><span>You will transfer</span><b id="fee-total">&#8358;0</b></div>
+        <p class="small" style="margin:-2px 2px 10px">Bank charges go to the payment processor. Your wallet gets the full amount you enter.</p>
+        <button class="go">Get account number</button>
+        <p class="small center">You get a bank account number to send the money to. Your wallet is credited by itself when the payment arrives.</p>
+      </form>
+    </div>
+  </div>
+</main>
+
+<main class="page" id="p-withdraw" hidden>
+  <div class="wrap narrow pad">
+    <div class="slot"></div>
+    <div class="card" id="wd-off" hidden>
+      <h3>Sign in to withdraw</h3>
+      <p class="small" style="margin:6px 0 12px">Withdrawals are available to signed-in accounts.</p>
+      <a class="pillbtn dark" href="#account">Sign in</a>
+    </div>
+    <div class="card" id="wd-on" hidden>
+      <h2 class="ctitle">Withdraw to your bank</h2>
+      <p class="small" style="margin:-6px 2px 12px">Available balance: <b id="wd-balance">...</b></p>
+      <form id="wdform">
+        <label>Amount (NGN)<input name="amount" type="number" inputmode="numeric" min="500" step="1" placeholder="At least 500" required></label>
+        <div class="bankpick" id="bankpick">
+          <label>Bank<input name="bankSearch" type="text" autocomplete="off" placeholder="Search your bank, for example Opay" required></label>
+          <ul class="banklist" id="bank-list" role="listbox" aria-label="Banks" hidden></ul>
+        </div>
+        <input type="hidden" name="bankCode"><input type="hidden" name="bankName">
+        <label>Account number<input name="accountNumber" type="text" inputmode="numeric" maxlength="10" pattern="[0-9]{10}" autocomplete="off" placeholder="10 digits" required></label>
+        <div class="acctname" id="acct-name" aria-live="polite" hidden></div>
+        <div class="feeline"><span>Withdrawal charge</span><b id="fee-wd">&#8358;0</b></div>
+        <div class="feeline"><span>Sent to your bank</span><b id="fee-wd-total">&#8358;0</b></div>
+        <button class="go">Withdraw</button>
+        <p class="small center">The full amount leaves your wallet. A flat &#8358;100 fee is kept and the rest is sent straight to your bank account.</p>
+      </form>
+    </div>
+  </div>
+</main>
+
+<div class="wrap foot"><p class="fine"><span data-site>StarCash</span> is an independent service and is not affiliated with Telegram.</p></div>
+
+<p id="message" role="status" hidden></p>
+
+<div class="qback" id="qback" hidden></div>
+<div class="qsheet" id="qsheet" role="menu" aria-label="Quick actions" hidden>
+  <a role="menuitem" href="#fund"><i class="qi"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 19V5M6 11l6-6 6 6"/></svg></i><span><b>Fund wallet</b><small>Add money to your wallet</small></span></a>
+  <a role="menuitem" href="#withdraw"><i class="qi"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 5v14M6 13l6 6 6-6"/></svg></i><span><b>Withdraw</b><small>Send wallet money to your bank</small></span></a>
+  <a role="menuitem" href="#orders"><i class="qi"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M6 3h12v18l-3-2-3 2-3-2-3 2z"/><path d="M9 8h6M9 12h6"/></svg></i><span><b>My orders</b><small>Track your orders</small></span></a>
+</div>
+
+<nav class="dock" aria-label="Main">
+  <a class="it" href="#home" data-nav="home"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 11l9-7 9 7"/><path d="M5 10v10h14V10"/></svg>Home</a>
+  <a class="it" href="#orders" data-nav="orders"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M6 3h12v18l-3-2-3 2-3-2-3 2z"/><path d="M9 8h6M9 12h6"/></svg>Orders</a>
+  <span class="mid"><button type="button" class="star" id="starbtn" aria-label="Quick actions" aria-haspopup="true" aria-expanded="false" aria-controls="qsheet"><svg viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M12 2.5l2.9 6.2 6.7.7-5 4.5 1.4 6.6L12 17.1 6 20.5l1.4-6.6-5-4.5 6.7-.7z"/></svg></button></span>
+  <a class="it" href="#support" data-nav="support"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 14v-2a8 8 0 0116 0v2"/><rect x="3" y="14" width="4" height="6" rx="2"/><rect x="17" y="14" width="4" height="6" rx="2"/></svg>Support</a>
+  <a class="it" href="#account" data-nav="account"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="8" r="4"/><path d="M4 21c0-4 4-6 8-6s8 2 8 6"/></svg>Account</a>
+</nav>
+
+<script>
+/* ---------- Pages and calculator tabs ---------- */
+const PAGES = ['home', 'orders', 'support', 'account', 'fund', 'withdraw', 'notifications'];
+const TABS = ['buy', 'sell', 'premium', 'gift'];
+const TITLES = { home: 'StarCash', orders: 'Orders', support: 'Support', account: 'Account', fund: 'Fund wallet', withdraw: 'Withdraw', notifications: 'Notifications' };
+const TAB_OF = { home: 'home', orders: 'orders', support: 'support', account: 'account', fund: 'account', withdraw: 'account', notifications: 'home' };
+const ALIAS = { services: 'home', how: 'orders', track: 'orders', faq: 'support', wallet: 'account' };
+let current = 'home';
+const msgBox = document.getElementById('message');
+
+function setTab(name) {
+  TABS.forEach((t) => {
+    document.getElementById(t).hidden = t !== name;
+    document.querySelector('[data-tab=' + t + ']').setAttribute('aria-pressed', String(t === name));
+  });
+  say('');
+}
+function openTab(name) {
+  setTab(name);
+  if (current !== 'home') { location.hash = 'home'; }
+  requestAnimationFrame(() => document.getElementById('calc').scrollIntoView({ behavior: 'smooth', block: 'start' }));
+}
+document.querySelectorAll('[data-tab]').forEach((b) => { b.onclick = () => setTab(b.dataset.tab); });
+
+function show(name) {
+  current = name;
+  PAGES.forEach((p) => { document.getElementById('p-' + p).hidden = p !== name; });
+  const slot = document.querySelector('#p-' + name + ' .slot');
+  if (slot) slot.prepend(msgBox);
+  say('');
+  document.body.className = name === 'home' ? 'home' : (name === 'fund' || name === 'withdraw' || name === 'notifications' ? 'sub' : 'tab');
+  document.getElementById('ptitle').textContent = TITLES[name];
+  document.querySelectorAll('[data-nav]').forEach((a) => {
+    a.dataset.nav === TAB_OF[name] ? a.setAttribute('aria-current', 'page') : a.removeAttribute('aria-current');
+  });
+  window.dispatchEvent(new CustomEvent('sc:page', { detail: name }));
+}
+function route() {
+  let name = location.hash.replace(/^#\/?/, '');
+  name = ALIAS[name] || name;
+  if (TABS.includes(name)) {
+    show('home'); setTab(name);
+    requestAnimationFrame(() => document.getElementById('calc').scrollIntoView({ behavior: 'smooth', block: 'start' }));
+    return;
+  }
+  show(PAGES.includes(name) ? name : 'home');
+  window.scrollTo({ top: 0, behavior: 'instant' });
+}
+document.getElementById('back').onclick = () => { history.length > 1 ? history.back() : (location.hash = 'home'); };
+window.addEventListener('hashchange', route);
+// Tapping a link to the page you are already on still responds.
+document.addEventListener('click', (e) => {
+  const a = e.target.closest('a[href^="#"]');
+  if (a && a.getAttribute('href') === location.hash) { e.preventDefault(); route(); }
+});
+route();
+
+/* ---------- Quick actions (middle star) ---------- */
+(function () {
+  const btn = document.getElementById('starbtn'), sheet = document.getElementById('qsheet'), back = document.getElementById('qback');
+  const set = (open) => { sheet.hidden = !open; back.hidden = !open; btn.setAttribute('aria-expanded', open ? 'true' : 'false'); };
+  btn.onclick = () => set(sheet.hidden);
+  back.onclick = () => set(false);
+  sheet.addEventListener('click', (e) => { if (e.target.closest('a')) set(false); });
+  document.addEventListener('keydown', (e) => { if (e.key === 'Escape' && !sheet.hidden) { set(false); btn.focus(); } });
+  window.addEventListener('hashchange', () => set(false));
+})();
+
+/* ---------- Star packs ---------- */
+document.querySelectorAll('.packs button').forEach((b) => {
+  b.textContent = Number(b.textContent).toLocaleString('en-NG');
+  b.onclick = () => {
+    const input = b.closest('form').elements.stars;
+    input.value = b.textContent.replace(/,/g, '');
+    input.dispatchEvent(new Event('input'));
+  };
+});
+document.querySelectorAll('form input[name=stars]').forEach((input) => {
+  const mark = () => input.closest('form').querySelectorAll('.packs button').forEach((b) => b.classList.toggle('on', b.textContent.replace(/,/g, '') === input.value));
+  input.addEventListener('input', mark); mark();
+});
+
+/* ---------- Live prices ---------- */
+shopConfig().then((c) => {
+  const shown = (price) => (price === null ? 'Unavailable' : money(price));
+  [['buy', c.prices.buy], ['sell', c.prices.sell]].forEach(([id, rate]) => {
+    const rateBox = document.getElementById(id + '-rate');
+    rateBox.textContent = shown(rate);
+    if (rate === null) rateBox.parentElement.hidden = true;
+    const input = document.querySelector('#' + id + ' input[name=stars]');
+    const show = () => { document.getElementById(id + '-total').textContent = shown(rate === null ? null : Math.max(0, parseInt(input.value, 10) || 0) * rate); };
+    input.addEventListener('input', show); show();
+  });
+  for (const months of [3, 6, 12]) {
+    const price = c.prices['p' + months];
+    document.getElementById('plans').append(el('option', { value: months }, months + ' months' + (price === null ? '' : ': ' + money(price))));
+  }
+  if (!c.ready) { say('Orders are temporarily unavailable. Please check back shortly.', true); return; }
+  document.querySelectorAll('button.go').forEach((b) => { b.disabled = false; });
+}).catch((e) => say(e.message, true));
+
+document.querySelectorAll('form[data-kind]').forEach((form) => {
+  form.addEventListener('submit', (event) => {
+    event.preventDefault();
+    say('');
+    busy(form.querySelector('button.go:not([type=button])'), async () => {
+      const data = Object.fromEntries(new FormData(form));
+      const result = await api('create', { ...data, kind: form.dataset.kind, authToken: window.__scToken ? window.__scToken() : undefined });
+      location.href = '/order.html#' + result.token;
+    });
+  });
+});
+</script>
+<script>
+(function () {
+  const gift = document.getElementById('gift');
+  const stars = gift.querySelector('input[name=stars]');
+  const plans = document.getElementById('gift-plans');
+  const out = document.getElementById('gift-total');
+  let prices = null;
+  function show() {
+    if (!prices) { out.textContent = '...'; return; }
+    let p = null;
+    if (gift.dataset.kind === 'stars') {
+      const n = Math.max(0, parseInt(stars.value, 10) || 0);
+      p = prices.buy === null ? null : n * prices.buy;
+    } else {
+      p = prices['p' + plans.value];
+    }
+    out.textContent = p === null || p === undefined ? 'Unavailable' : money(p);
+  }
+  function setKind(k) {
+    gift.dataset.kind = k;
+    document.querySelectorAll('[data-gk]').forEach((b) => b.setAttribute('aria-pressed', String(b.dataset.gk === k)));
+    document.getElementById('gift-stars').hidden = k !== 'stars';
+    document.getElementById('gift-premium').hidden = k !== 'premium';
+    stars.disabled = k !== 'stars';
+    plans.disabled = k !== 'premium';
+    show();
+  }
+  document.querySelectorAll('[data-gk]').forEach((b) => { b.onclick = () => setKind(b.dataset.gk); });
+  stars.addEventListener('input', show);
+  plans.addEventListener('change', show);
+  shopConfig().then((c) => {
+    prices = c.prices;
+    for (const m of [3, 6, 12]) {
+      const price = prices['p' + m];
+      plans.append(el('option', { value: m }, m + ' months' + (price === null ? '' : ': ' + money(price))));
+    }
+    show();
+  }).catch(() => {});
+})();
+</script>
+<script>
+(function () {
+  const KEY = 'sc_last', USER = 'sc_user';
+  const read = (k) => { try { return JSON.parse(localStorage.getItem(k)); } catch (e) { return null; } };
+  const write = (k, v) => { try { v === null ? localStorage.removeItem(k) : localStorage.setItem(k, JSON.stringify(v)); } catch (e) {} };
+  const form = (id) => document.getElementById(id);
+  const banner = form('again'), go = form('againgo');
+
+  // Prefill your own username on Buy, Sell and Premium.
+  const me = read(USER);
+  if (me) ['buy', 'sell', 'premium'].forEach((id) => { form(id).elements.username.value = me; });
+
+  function describe(l) {
+    const who = '@' + l.username;
+    if (l.tab === 'premium') return 'Buy again: Premium ' + l.months + ' months for ' + who;
+    if (l.tab === 'gift') return 'Gift again: ' + (l.gk === 'premium' ? 'Premium ' + l.months + ' months' : Number(l.stars).toLocaleString('en-NG') + ' Stars') + ' to ' + who;
+    return 'Buy again: ' + Number(l.stars).toLocaleString('en-NG') + ' Stars for ' + who;
+  }
+  function showBanner() {
+    const l = read(KEY);
+    if (!l || !l.username) { banner.hidden = true; return; }
+    go.textContent = '\u21BB ' + describe(l);
+    banner.hidden = false;
+  }
+  go.onclick = () => {
+    const l = read(KEY); if (!l) return;
+    openTab(l.tab);
+    const f = form(l.tab);
+    if (l.tab === 'gift') document.querySelector('[data-gk=' + (l.gk || 'stars') + ']').click();
+    f.elements.username.value = l.username;
+    if (l.stars && f.elements.stars && !f.elements.stars.disabled) { f.elements.stars.value = l.stars; f.elements.stars.dispatchEvent(new Event('input')); }
+    if (l.months && f.elements.months && !f.elements.months.disabled) { f.elements.months.value = l.months; f.elements.months.dispatchEvent(new Event('change')); }
+  };
+  form('againclr').onclick = () => { write(KEY, null); write(USER, null); banner.hidden = true; };
+
+  // Remember the last order once the server accepts it.
+  let lastTab = 'buy';
+  document.addEventListener('submit', (e) => { lastTab = e.target.id; }, true);
+  const original = api;
+  api = async function (action, data) {
+    const result = await original(action, data);
+    if (action === 'create' && data && lastTab !== 'sell') {
+      const u = String(data.username || '').replace(/^@+/, '').trim();
+      if (u) {
+        write(KEY, { tab: lastTab, gk: lastTab === 'gift' ? data.kind : undefined, username: u, stars: data.stars, months: data.months });
+        if (lastTab !== 'gift') write(USER, u);
+      }
+    }
+    return result;
+  };
+  showBanner();
+
+  // Telegram support button on the Support page.
+  shopConfig().then((c) => {
+    const name = String(c.supportTelegram || '').replace(/^@/, '');
+    if (!name) { form('support-empty').hidden = false; return; }
+    const a = form('support'); a.href = 'https://t.me/' + encodeURIComponent(name); a.hidden = false;
+  }).catch(() => {});
+})();
+</script>
+<script>
+/* ---------- Wallet: sign in, balance, funding through Monnify ----------
+   Switched on by shopConfig().wallet === true. Server actions used through api():
+   register {name,email,password} -> {token}
+   login    {email,password}      -> {token}
+   wallet   {token}               -> {name,email,balance,transactions:[{id,title,amount,direction,status,createdAt}]}
+   fund     {token,amount}        -> {checkoutUrl}  (Monnify checkout)  or  {bankName,accountNumber,accountName}
+*/
+(function () {
+  const TK = 'sc_token';
+  const $ = (id) => document.getElementById(id);
+  const S = { enabled: false, user: null, loading: false };
+  let sb = null, accessToken = null;
+  const getToken = () => accessToken;
+  window.__scToken = getToken;
+  try { const r = new URLSearchParams(location.search).get('ref'); if (r && /^[A-Za-z0-9]{6,12}$/.test(r)) localStorage.setItem('sc_ref', r); } catch (e) { /* storage blocked */ }
+  const h = (tag, cls, text) => { const n = document.createElement(tag); if (cls) n.className = cls; if (text != null) n.textContent = text; return n; };
+  const naira = (v) => money(v);
+
+  function txList(box, items, limit) {
+    box.replaceChildren();
+    items.slice(0, limit).forEach((t) => {
+      const row = h('div', 'tx');
+      row.append(h('span', 'txi', (t.direction === 'debit' ? '\u2212' : '+')));
+      row.append(h('b', '', t.title || 'Wallet transaction'));
+      const when = t.createdAt ? new Date(t.createdAt).toLocaleDateString('en-NG', { day: 'numeric', month: 'short', year: 'numeric' }) : '';
+      row.append(h('small', '', [when, t.status].filter(Boolean).join(' \u00B7 ')));
+      row.append(h('span', 'amt ' + (t.direction === 'debit' ? 'down' : 'up'), (t.direction === 'debit' ? '\u2212' : '+') + naira(Math.abs(t.amount))));
+      if (t.status === 'completed' && t.reference) { const b = h('button', 'rcpt', 'Receipt'); b.type = 'button'; b.onclick = () => receipt(t); row.append(b); }
+      box.append(row);
+    });
+  }
+  // Draws a receipt picture on the customer's own device and downloads it.
+  function receipt(t) {
+    let info = {}; try { info = JSON.parse(t.payInfo || '{}') || {}; } catch (e) { info = {}; }
+    const ref = String(t.reference || ''), fee = Number(info.fee) || 0;
+    const type = /^WF-/.test(ref) ? 'Wallet deposit' : /^WD-/.test(ref) ? 'Wallet withdrawal' : (t.title || 'Wallet transaction');
+    const rows = [['Type', type], ['Amount', naira(Math.abs(t.amount))]];
+    if (fee) rows.push([t.direction === 'credit' ? 'Fee paid' : 'Fee', naira(fee)]);
+    if (/^WD-/.test(ref) && info.payout) rows.push(['Sent to your bank', naira(Number(info.payout))]);
+    if (/^WD-/.test(ref) && info.accountNumber) rows.push(['Account', (info.bankName || 'Bank') + ' ····' + String(info.accountNumber).slice(-4)]);
+    if (S.user && S.user.name) rows.push(['Customer', S.user.name]);
+    rows.push(['Status', 'Completed'], ['Date', new Date(t.createdAt).toLocaleString('en-NG', { timeZone: 'Africa/Lagos', dateStyle: 'medium', timeStyle: 'short' }) + ' (WAT)'], ['Reference', ref]);
+    const W = 640, H = 230 + rows.length * 54 + 70, c = document.createElement('canvas'), g = c.getContext('2d');
+    c.width = W; c.height = H;
+    g.fillStyle = '#fff'; g.fillRect(0, 0, W, H);
+    g.fillStyle = '#0B3D2A'; g.fillRect(0, 0, W, 130);
+    g.fillStyle = '#F5B83D'; g.font = '800 34px system-ui, sans-serif'; g.fillText('StarCash', 36, 62);
+    g.fillStyle = '#fff'; g.font = '600 20px system-ui, sans-serif'; g.fillText('Transaction receipt', 36, 98);
+    g.fillStyle = '#12241B'; g.font = '800 40px system-ui, sans-serif'; g.fillText((t.direction === 'debit' ? '\u2212' : '+') + naira(Math.abs(t.amount)), 36, 190);
+    let y = 240;
+    rows.forEach(([k, v]) => {
+      g.strokeStyle = '#DCE3D5'; g.beginPath(); g.moveTo(36, y + 18); g.lineTo(W - 36, y + 18); g.stroke();
+      g.fillStyle = '#5C6B62'; g.font = '500 18px system-ui, sans-serif'; g.textAlign = 'left'; g.fillText(k, 36, y);
+      g.fillStyle = '#12241B'; g.font = '600 18px system-ui, sans-serif'; g.textAlign = 'right';
+      let line = String(v); while (g.measureText(line).width > W - 250 && line.length > 6) line = line.slice(0, -2);
+      g.fillText(line === String(v) ? line : line + '\u2026', W - 36, y); y += 54;
+    });
+    g.textAlign = 'left'; g.fillStyle = '#5C6B62'; g.font = '500 14px system-ui, sans-serif';
+    g.fillText('A record of a StarCash wallet transaction. Keep it for your files.', 36, H - 28);
+    c.toBlob((blob) => {
+      const a = document.createElement('a'); a.href = URL.createObjectURL(blob); a.download = 'starcash-receipt-' + ref + '.png';
+      document.body.append(a); a.click(); a.remove(); setTimeout(() => URL.revokeObjectURL(a.href), 2000);
+    }, 'image/png');
+  }
+  function pill(text, href, cls) { const a = h('a', 'pillbtn ' + (cls || ''), text); a.href = href; return a; }
+
+  function render() {
+    const u = S.user;
+    $('walletcard').hidden = false;
+    $('acct-off').hidden = S.enabled;
+    $('acct-in').hidden = !S.enabled || !!u;
+    $('acct-me').hidden = !S.enabled || !u;
+    $('fund-off').hidden = !S.enabled ? false : !!u;
+    $('fund-on').hidden = !S.enabled || !u;
+    $('wd-off').hidden = !S.enabled ? false : !!u;
+    $('wd-on').hidden = !S.enabled || !u;
+    $('tk-card').hidden = !u; $('tk-off').hidden = !!u;
+    if (u) $('wd-balance').textContent = naira(u.balance);
+    if (typeof drawPending === 'function') drawPending();
+    if (!S.enabled) { $('fund-off').querySelector('h3').textContent = 'Wallet is not available yet'; $('fund-off').querySelector('a').hidden = true; }
+    else { $('fund-off').querySelector('h3').textContent = 'Sign in to fund your wallet'; $('fund-off').querySelector('a').hidden = false; }
+
+    // Home wallet card
+    const acts = $('w-actions'); acts.replaceChildren();
+    if (u) {
+      $('w-label').textContent = 'My Wallet Balance';
+      $('w-amount').textContent = naira(u.balance);
+      $('w-sub').textContent = 'NGN wallet \u00B7 ' + (u.name || u.email || '');
+      acts.append(pill('Fund wallet', '#fund', 'gold'), pill('Withdraw', '#withdraw', 'ghost'));
+    } else {
+      $('w-label').textContent = 'My Wallet Balance';
+      $('w-amount').textContent = '\u20A60.00';
+      $('w-sub').textContent = S.enabled ? 'Sign in to fund and use your wallet' : 'Wallet is coming soon';
+      acts.append(pill('Fund wallet', '#fund', 'gold'), pill('Sign in', '#account', 'ghost'));
+    }
+
+    if (window.scFeed) window.scFeed(u);
+    // Recent activity on Home
+    const list = $('act-list'), empty = $('act-empty');
+    if (u && u.transactions && u.transactions.length) {
+      empty.hidden = true; list.hidden = false; txList(list, u.transactions, 5);
+    } else if (u) {
+      list.hidden = true; empty.hidden = false;
+      $('act-title').textContent = 'No wallet activity yet';
+      $('act-text').textContent = 'Fund your wallet and your payments will show up here.';
+      $('act-btn').textContent = 'Fund wallet'; $('act-btn').setAttribute('href', '#fund');
+    } else {
+      list.hidden = true; empty.hidden = false;
+      $('act-title').textContent = 'Track an order';
+      $('act-text').textContent = S.enabled ? 'Paste your order link, or sign in to see your wallet activity.' : 'Paste your order link to see its status.';
+      $('act-btn').textContent = 'Track order'; $('act-btn').setAttribute('href', '#orders');
+    }
+
+    // Account page
+    if (u) {
+      const name = u.name || u.email || 'You';
+      const av = $('me-avatar');
+      if (/^https:\/\/[^\s"')]+$/.test(u.avatar || '')) { av.textContent = ''; av.style.backgroundImage = 'url("' + u.avatar + '")'; av.style.backgroundSize = 'cover'; av.style.backgroundPosition = 'center'; }
+      else { av.style.backgroundImage = ''; av.textContent = name.trim().charAt(0).toUpperCase(); }
+      $('me-name').textContent = name;
+      $('me-email').textContent = u.email || '';
+      $('me-balance').textContent = naira(u.balance);
+      $('fund-balance').textContent = naira(u.balance);
+      const has = u.transactions && u.transactions.length;
+      $('me-empty').hidden = !!has; $('me-list').hidden = !has;
+      if (has) txList($('me-list'), u.transactions, 30);
+    }
+  }
+
+  async function load() {
+    if (!S.enabled || !sb) { S.user = null; accessToken = null; render(); return; }
+    try {
+      const { data: { session } } = await sb.auth.getSession();
+      if (!session) { S.user = null; accessToken = null; render(); return; }
+      accessToken = session.access_token;
+      const uid = session.user.id;
+      const [p, bal, tx] = await Promise.all([
+        sb.from('profiles').select('name').eq('id', uid).maybeSingle(),
+        sb.from('wallet_balances').select('balance').eq('user_id', uid).maybeSingle(),
+        sb.from('wallet_transactions').select('id,title,amount,direction,status,created_at,reference,pay_info').eq('user_id', uid).order('created_at', { ascending: false }).limit(30)
+      ]);
+      const meta = session.user.user_metadata || {};
+      S.user = {
+        name: (p.data && p.data.name) || meta.name || '',
+        email: session.user.email,
+        avatar: String(meta.avatar_url || ''),
+        balance: Number((bal.data && bal.data.balance) || 0) / 100,
+        transactions: (tx.data || []).map((x) => ({ id: x.id, title: x.title, direction: x.direction, status: x.status, amount: Number(x.amount) / 100, createdAt: x.created_at, reference: x.reference || '', payInfo: x.pay_info || '' }))
+      };
+    } catch (e) { S.user = null; }
+    render();
+    if (S.user) { loadInvite(); loadTickets(); }
+  }
+
+  const friendly = (err) => {
+    const m = String((err && err.message) || err || '');
+    if (/invalid login/i.test(m)) return 'Wrong email or password.';
+    if (/already registered|already been registered/i.test(m)) return 'An account with this email already exists. Sign in instead.';
+    if (/not confirmed/i.test(m)) return 'Please confirm your email first. Check your inbox.';
+    if (/rate limit|too many/i.test(m)) return 'Too many tries. Wait a minute and try again.';
+    if (/password/i.test(m) && /(short|least|weak)/i.test(m)) return 'Choose a stronger password (at least 6 characters).';
+    return m || 'Something went wrong. Try again.';
+  };
+
+  // Sign in / create account
+  document.querySelectorAll('[data-auth]').forEach((b) => {
+    b.onclick = () => {
+      document.querySelectorAll('[data-auth]').forEach((x) => x.setAttribute('aria-pressed', String(x === b)));
+      $('loginform').hidden = b.dataset.auth !== 'login';
+      $('regform').hidden = b.dataset.auth !== 'register';
+      say('');
+    };
+  });
+  const needClient = () => { if (!sb) throw new Error('Sign in is not available yet. Try again shortly.'); };
+  $('loginform').addEventListener('submit', (e) => {
+    e.preventDefault(); say('');
+    busy($('loginform').querySelector('button.go'), async () => {
+      needClient();
+      const f = Object.fromEntries(new FormData($('loginform')));
+      const { error } = await sb.auth.signInWithPassword({ email: f.email.trim(), password: f.password });
+      if (error) throw new Error(friendly(error));
+      $('loginform').reset();
+      await load();
+      location.hash = 'home';
+    });
+  });
+  $('regform').addEventListener('submit', (e) => {
+    e.preventDefault(); say('');
+    busy($('regform').querySelector('button.go'), async () => {
+      needClient();
+      const f = Object.fromEntries(new FormData($('regform')));
+      const { data, error } = await sb.auth.signUp({ email: f.email.trim(), password: f.password, options: { data: { name: f.name.trim(), ref: (() => { try { return localStorage.getItem('sc_ref') || ''; } catch (e) { return ''; } })() } } });
+      if (error) throw new Error(friendly(error));
+      if (data.user && data.user.identities && data.user.identities.length === 0) throw new Error(friendly('already registered'));
+      $('regform').reset();
+      if (data.session) { await load(); location.hash = 'home'; return; }
+      document.querySelector('[data-auth="login"]').click();
+      say('Account created. Check your email to confirm it, then sign in.');
+    });
+  });
+  $('forgot').onclick = async () => {
+    say('');
+    const email = $('loginform').elements.email.value.trim();
+    if (!email) { say('Type your email above first, then press Forgot password.', true); return; }
+    try {
+      needClient();
+      const { error } = await sb.auth.resetPasswordForEmail(email, { redirectTo: location.origin + '/' });
+      if (error) throw error;
+      say('If that email has an account, a reset link is on its way.');
+    } catch (err) { say(friendly(err), true); }
+  };
+  $('resetform').addEventListener('submit', (e) => {
+    e.preventDefault(); say('');
+    busy($('resetform').querySelector('button.go'), async () => {
+      needClient();
+      const { error } = await sb.auth.updateUser({ password: $('resetform').elements.password.value });
+      if (error) throw new Error(friendly(error));
+      $('resetform').reset(); $('resetform').hidden = true;
+      say('Password updated.');
+      await load();
+    });
+  });
+  const when = (t) => new Date(t).toLocaleString('en-NG', { timeZone: 'Africa/Lagos', day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit' });
+  async function loadTickets() {
+    try {
+      const r = await api('ticket_list', { token: accessToken }), box = $('tk-list');
+      box.replaceChildren();
+      if (!r.tickets.length) { box.append(h('p', 'small', 'No tickets yet.')); return; }
+      r.tickets.forEach((t) => {
+        const b = h('button', 'tkrow'); b.type = 'button';
+        b.append(h('b', '', t.subject), h('small', t.status === 'answered' ? 'new' : '', t.category + ' \u00B7 ' + when(t.updatedAt) + ' \u00B7 ' + (t.status === 'answered' ? 'New reply' : t.status)));
+        b.onclick = () => openThread(t.id); box.append(b);
+      });
+    } catch (e) { /* tickets are optional */ }
+  }
+  async function openThread(id) {
+    const r = await api('ticket_view', { token: accessToken, id }), box = $('tk-thread');
+    box.replaceChildren(h('h3', '', r.ticket.subject));
+    r.messages.forEach((m) => { const d = h('div', 'tkm' + (m.from === 'admin' ? ' admin' : ''), m.body); d.append(h('small', '', (m.from === 'admin' ? 'StarCash support' : 'You') + ' \u00B7 ' + when(m.at))); box.append(d); });
+    if (r.ticket.status !== 'closed') {
+      const ta = document.createElement('textarea'); ta.rows = 3; ta.maxLength = 1000; ta.placeholder = 'Write a message';
+      ta.style.cssText = 'width:100%;padding:10px 12px;border:1.5px solid var(--line);border-radius:12px;font:inherit';
+      const bar = h('div', 'tkbar'), send = h('button', '', 'Send'), close = h('button', '', 'Close ticket'), back = h('button', '', 'Back');
+      [send, close, back].forEach((b) => { b.type = 'button'; });
+      send.onclick = () => busy(send, async () => { await api('ticket_reply', { token: accessToken, id, message: ta.value }); await openThread(id); await loadTickets(); });
+      close.onclick = () => busy(close, async () => { await api('ticket_close', { token: accessToken, id }); box.hidden = true; await loadTickets(); });
+      back.onclick = () => { box.hidden = true; };
+      bar.append(send, close, back); box.append(ta, bar);
+    } else { const back = h('button', '', 'Back'); back.type = 'button'; back.className = 'tkrow'; back.onclick = () => { box.hidden = true; }; box.append(back); }
+    box.hidden = false;
+  }
+  $('tk-form').onsubmit = (ev) => {
+    ev.preventDefault();
+    const f = ev.target;
+    busy(f.querySelector('button'), async () => {
+      const r = await api('ticket_create', { token: accessToken, category: f.category.value, orderRef: f.orderRef.value, subject: f.subject.value, message: f.message.value });
+      f.reset(); say(r.message); await loadTickets();
+    });
+  };
+  window.addEventListener('hashchange', () => { if (location.hash === '#support' && S.user) loadTickets(); });
+  async function loadInvite() {
+    try {
+      const r = await api('my_referral', { token: accessToken });
+      $('invite').hidden = !r.enabled;
+      if (!r.enabled) return;
+      $('inv-amt').textContent = r.reward; $('inv-amt2').textContent = r.reward;
+      $('inv-link').value = location.origin + '/?ref=' + r.code;
+      $('inv-stats').textContent = r.joined + (r.joined === 1 ? ' friend' : ' friends') + ' joined · ' + naira(r.earned) + ' earned';
+    } catch (e) { $('invite').hidden = true; }
+  }
+  $('inv-copy').onclick = async () => {
+    const box = $('inv-link');
+    try { await navigator.clipboard.writeText(box.value); } catch (e) { box.select(); document.execCommand('copy'); }
+    say('Invite link copied.');
+  };
+  $('av-btn').onclick = () => $('av-file').click();
+  $('av-file').onchange = (ev) => {
+    const file = ev.target.files[0]; ev.target.value = '';
+    if (!file) return;
+    if (!/^image\/(jpeg|png|webp)$/.test(file.type) || file.size > 8e6) { say('Choose a JPG, PNG or WebP photo under 8 MB.', true); return; }
+    busy($('av-btn'), async () => {
+      needClient();
+      // Crop to a square and shrink to 256px, which also removes any hidden location data.
+      const bmp = await createImageBitmap(file), side = Math.min(bmp.width, bmp.height), c = document.createElement('canvas');
+      c.width = c.height = 256;
+      c.getContext('2d').drawImage(bmp, (bmp.width - side) / 2, (bmp.height - side) / 2, side, side, 0, 0, 256, 256);
+      const blob = await new Promise((done) => c.toBlob(done, 'image/jpeg', 0.85));
+      const { data: { session } } = await sb.auth.getSession();
+      if (!session || !blob) throw new Error('Please sign in again.');
+      const path = session.user.id + '/avatar.jpg';
+      const up = await sb.storage.from('avatars').upload(path, blob, { upsert: true, contentType: 'image/jpeg', cacheControl: '3600' });
+      if (up.error) throw new Error('Could not upload your photo. Try again.');
+      const url = sb.storage.from('avatars').getPublicUrl(path).data.publicUrl + '?v=' + Date.now();
+      const { error } = await sb.auth.updateUser({ data: { avatar_url: url } });
+      if (error) throw new Error('Could not save your photo. Try again.');
+      await load(); say('Photo updated.');
+    });
+  };
+  $('signout').onclick = async () => { try { if (sb) await sb.auth.signOut(); } catch (e) {} S.user = null; accessToken = null; render(); };
+
+  // Fund wallet through Monnify
+  document.querySelectorAll('.chips button').forEach((b) => {
+    b.textContent = Number(b.textContent).toLocaleString('en-NG');
+    b.onclick = () => {
+      const input = $('fundform').elements.amount;
+      input.value = b.textContent.replace(/,/g, '');
+      document.querySelectorAll('.chips button').forEach((x) => x.classList.toggle('on', x === b));
+    };
+  });
+  $('fundform').elements.amount.addEventListener('input', () => {
+    const v = $('fundform').elements.amount.value;
+    document.querySelectorAll('.chips button').forEach((x) => x.classList.toggle('on', x.textContent.replace(/,/g, '') === v));
+  });
+  $('fundform').addEventListener('submit', (e) => {
+    e.preventDefault(); say('');
+    busy($('fundform').querySelector('button.go'), async () => {
+      const amount = parseInt($('fundform').elements.amount.value, 10);
+      if (!amount || amount < FEES.minDeposit) throw new Error('The smallest deposit is ' + naira(FEES.minDeposit) + '.');
+      if (amount > FEES.maxDeposit) throw new Error('The largest deposit is ' + naira(FEES.maxDeposit) + '.');
+      const r = await api('fund', { token: getToken(), amount });
+      if (r.checkoutUrl) { location.href = r.checkoutUrl; return; }
+      if (r.accountNumber) {
+        openDeposit({ id: r.id, amount: r.amount, fee: r.fee, total: r.total, bankName: r.bankName, accountNumber: r.accountNumber, accountName: r.accountName, expiresAt: r.expiresAt });
+        await load(); return;
+      }
+      throw new Error('Could not start the payment. Please try again.');
+    });
+  });
+
+  // Withdraw to a bank account (sent automatically). The bank is picked from a searchable list and the account name comes from the bank.
+  const wd = $('wdform'), wf = wd.elements, bankList = $('bank-list'), nameBox = $('acct-name');
+  let banks = [], verified = '', lookupRun = 0, lookupTimer = 0;
+  try { banks = JSON.parse(sessionStorage.getItem('sc_banks') || '[]'); } catch (e) { banks = []; }
+  async function loadBanks() {
+    if (banks.length || !S.user) return;
+    try {
+      const r = await api('banks'); banks = r.banks || [];
+      try { sessionStorage.setItem('sc_banks', JSON.stringify(banks)); } catch (e) { /* ignore */ }
+    } catch (e) { /* tried again the next time the field is opened */ }
+  }
+  function showName(text, kind) { nameBox.hidden = !text; nameBox.textContent = text || ''; nameBox.className = 'acctname ' + (kind || ''); }
+  function drawBanks() {
+    const q = wf.bankSearch.value.trim().toLowerCase();
+    bankList.replaceChildren();
+    const hits = (q ? banks.filter((b) => b.name.toLowerCase().includes(q)) : banks).slice(0, 8);
+    hits.forEach((b) => {
+      const li = document.createElement('li'), btn = document.createElement('button');
+      li.setAttribute('role', 'option'); btn.type = 'button'; btn.textContent = b.name; btn.onclick = () => pickBank(b);
+      li.append(btn); bankList.append(li);
+    });
+    if (!hits.length) { const li = document.createElement('li'); li.className = 'none'; li.textContent = banks.length ? 'No bank found' : 'Loading banks...'; bankList.append(li); }
+    bankList.hidden = false;
+  }
+  function pickBank(b) { wf.bankSearch.value = b.name; wf.bankCode.value = b.code; wf.bankName.value = b.name; bankList.hidden = true; lookup(); }
+  function lookup() {
+    clearTimeout(lookupTimer); verified = ''; showName('');
+    const num = wf.accountNumber.value.trim();
+    if (!wf.bankCode.value || !/^\d{10}$/.test(num)) return;
+    const run = ++lookupRun; showName('Checking account...', 'wait');
+    lookupTimer = setTimeout(async () => {
+      try {
+        const r = await api('resolve', { token: getToken(), bankCode: wf.bankCode.value, accountNumber: num });
+        if (run !== lookupRun) return;
+        verified = wf.bankCode.value + ':' + num; showName(r.accountName, 'ok');
+      } catch (e) { if (run === lookupRun) showName(e.message, 'bad'); }
+    }, 250);
+  }
+  wf.bankSearch.addEventListener('focus', () => { drawBanks(); loadBanks().then(drawBanks); });
+  wf.bankSearch.addEventListener('input', () => { wf.bankCode.value = ''; wf.bankName.value = ''; lookup(); drawBanks(); });
+  wf.accountNumber.addEventListener('input', () => { wf.accountNumber.value = wf.accountNumber.value.replace(/\D/g, '').slice(0, 10); lookup(); });
+  document.addEventListener('click', (e) => { if (!e.target.closest('#bankpick')) bankList.hidden = true; });
+  wd.addEventListener('reset', () => { wf.bankCode.value = ''; wf.bankName.value = ''; verified = ''; showName(''); bankList.hidden = true; });
+  window.addEventListener('sc:page', (e) => { if (e.detail === 'withdraw') loadBanks(); });
+  wd.addEventListener('submit', (e) => {
+    e.preventDefault(); say('');
+    busy(wd.querySelector('button.go'), async () => {
+      const amount = parseInt(wf.amount.value, 10);
+      if (!amount || amount < FEES.minWithdraw) throw new Error('The smallest withdrawal is ' + naira(FEES.minWithdraw) + '.');
+      if (!wf.bankCode.value) throw new Error('Choose your bank from the list.');
+      if (verified !== wf.bankCode.value + ':' + wf.accountNumber.value.trim()) throw new Error('Wait for your account name to show, then try again.');
+      const r = await api('withdraw', { token: getToken(), amount, bankCode: wf.bankCode.value, accountNumber: wf.accountNumber.value.trim() });
+      say(r.message); wd.reset(); await load();
+    });
+  });
+
+  // Fees and the pending deposits list
+  const FEES = { tiers: [[10000, 200], [20000, 400], [30000, 500], [50000, 600], [100000, 1000], [200000, 1500]], minDeposit: 1000, maxDeposit: 200000, wtiers: [[9999, 100], [20000, 200], [50000, 500], [100000, 1000], [500000, 2000]], minWithdraw: 500 };
+  const withdrawFee = (a) => (FEES.wtiers.find((t) => a <= t[0]) || FEES.wtiers[FEES.wtiers.length - 1])[1];
+  const depositFee = (a) => (FEES.tiers.find((t) => a <= t[0]) || FEES.tiers[FEES.tiers.length - 1])[1];
+  shopConfig().then((c) => { if (c.fees) { if (c.fees.depositTiers) { FEES.tiers = c.fees.depositTiers; FEES.maxDeposit = FEES.tiers[FEES.tiers.length - 1][0]; } if (c.fees.minDeposit) FEES.minDeposit = c.fees.minDeposit; if (c.fees.withdrawTiers) FEES.wtiers = c.fees.withdrawTiers; if (c.fees.minWithdraw) FEES.minWithdraw = c.fees.minWithdraw; } updFees(); }).catch(() => {});
+  function updFees() {
+    const a = parseInt($('fundform').elements.amount.value, 10) || 0, w = parseInt($('wdform').elements.amount.value, 10) || 0;
+    const df = a >= FEES.minDeposit && a <= FEES.maxDeposit ? depositFee(a) : 0;
+    $('fee-dep').textContent = naira(df); $('fee-total').textContent = naira(df ? a + df : 0);
+    const wf2 = w >= FEES.minWithdraw ? withdrawFee(w) : 0;
+    $('fee-wd').textContent = naira(wf2); $('fee-wd-total').textContent = naira(wf2 ? w - wf2 : 0);
+  }
+  $('fundform').elements.amount.addEventListener('input', updFees);
+  document.querySelectorAll('.chips button').forEach((b) => b.addEventListener('click', updFees));
+  $('wdform').elements.amount.addEventListener('input', updFees);
+  // ----- Deposit details window (account number with copy buttons) -----
+  let dep = null, depClock = 0;
+  function copyText(t) {
+    const old = () => { const a = document.createElement('textarea'); a.value = t; a.setAttribute('readonly', ''); a.style.cssText = 'position:fixed;opacity:0;top:0'; document.body.append(a); a.select(); try { document.execCommand('copy'); } catch (e) { /* ignore */ } a.remove(); };
+    if (navigator.clipboard && window.isSecureContext) return navigator.clipboard.writeText(t).catch(old);
+    old(); return Promise.resolve();
+  }
+  function openDeposit(d) {
+    dep = d;
+    $('dep-amount').textContent = naira(d.total);
+    $('dep-bank').textContent = d.bankName || '';
+    $('dep-number').textContent = d.accountNumber || '';
+    $('dep-name').textContent = d.accountName || '';
+    $('dep-note').textContent = 'Your wallet gets ' + naira(d.amount) + '. Bank charges: ' + naira(d.fee || 0) + '.';
+    $('dep-cancel').hidden = !d.id;
+    $('dep-status').textContent = 'Waiting for your payment...';
+    $('dep-modal').hidden = false; document.body.style.overflow = 'hidden';
+    clearInterval(depClock);
+    const tick = () => {
+      if (!d.expiresAt) return;
+      const left = Math.max(0, Math.floor((d.expiresAt - Date.now()) / 1000));
+      $('dep-status').textContent = left ? 'Waiting for your payment... account expires in ' + Math.floor(left / 3600) + ':' + String(Math.floor(left / 60) % 60).padStart(2, '0') + ':' + String(left % 60).padStart(2, '0') : 'This account has expired. Cancel this deposit and start a new one.';
+    };
+    tick(); depClock = setInterval(tick, 1000);
+    watchFunding(2500);
+  }
+  function closeDeposit() {
+    clearInterval(depClock); dep = null; watching += 1;
+    $('dep-modal').hidden = true; document.body.style.overflow = '';
+  }
+  function copyValue(k) {
+    if (!dep) return '';
+    return k === 'amount' ? String(dep.total) : k === 'bank' ? dep.bankName || '' : k === 'number' ? dep.accountNumber || '' : dep.accountName || '';
+  }
+  document.querySelectorAll('#dep-modal .drow').forEach((row) => row.addEventListener('click', () => {
+    copyText(copyValue(row.dataset.k)).then(() => {
+      const tag = row.querySelector('.dcopy'); tag.textContent = 'Copied'; tag.classList.add('done');
+      setTimeout(() => { tag.textContent = 'Copy'; tag.classList.remove('done'); }, 1600);
+    });
+  }));
+  $('dep-x').onclick = closeDeposit; $('dep-back').onclick = closeDeposit;
+  document.addEventListener('keydown', (e) => { if (e.key === 'Escape' && !$('dep-modal').hidden) closeDeposit(); });
+  $('dep-check').onclick = () => busy($('dep-check'), async () => {
+    const r = await api('wallet_refresh', { token: getToken() });
+    if (r.credited) { closeDeposit(); say('Money added to your wallet.'); await load(); return; }
+    $('dep-status').textContent = 'Not received yet. If you just paid, wait a minute and check again.';
+  });
+  async function cancelDepositById(id, btn) {
+    if (!window.confirm('Cancel this deposit? Do not send money to its account number after you cancel.')) return;
+    await busy(btn, async () => {
+      const r = await api('wallet_cancel', { token: getToken(), id });
+      closeDeposit(); say(r.message); await load();
+    });
+  }
+  $('dep-cancel').onclick = () => { if (dep && dep.id) cancelDepositById(dep.id, $('dep-cancel')); };
+
+  function drawPending() {
+    const box = $('fund-pending'); box.replaceChildren();
+    const list = ((S.user && S.user.transactions) || []).filter((t) => t.direction === 'credit' && t.status === 'pending' && /^WF-/.test(t.reference));
+    box.hidden = !list.length;
+    if (!list.length) return;
+    const title = document.createElement('h3'); title.className = 'ptitle'; title.textContent = list.length > 1 ? 'Waiting for payment (' + list.length + ')' : 'Waiting for payment'; box.append(title);
+    list.forEach((t) => {
+      let info = {}; try { info = JSON.parse(t.payInfo || '{}'); } catch (e) { /* ignore */ }
+      const fee = Number(info.fee) || 0, total = t.amount + fee;
+      const card = document.createElement('div'); card.className = 'it2';
+      const top = document.createElement('div'); top.className = 'top';
+      const h = document.createElement('b'); h.textContent = naira(total);
+      const tag = document.createElement('span'); tag.className = 'tag'; tag.textContent = 'Not paid yet';
+      top.append(h, tag); card.append(top);
+      const note = document.createElement('p'); note.className = 'small'; note.style.margin = '4px 0 10px';
+      note.textContent = 'Wallet gets ' + naira(t.amount) + ' (bank charges ' + naira(fee) + ')';
+      card.append(note);
+      const row = document.createElement('div'); row.className = 'row';
+      const view = document.createElement('button'); view.type = 'button'; view.textContent = 'View account details';
+      view.onclick = () => openDeposit({ id: t.id, amount: t.amount, fee, total, bankName: info.bankName, accountNumber: info.accountNumber, accountName: info.accountName, expiresAt: info.expiresAt });
+      const cancel = document.createElement('button'); cancel.type = 'button'; cancel.className = 'warn'; cancel.textContent = 'Cancel';
+      cancel.onclick = () => cancelDepositById(t.id, cancel);
+      row.append(view, cancel); card.append(row); box.append(card);
+    });
+  }
+
+  // After the customer gets an account number, check every few seconds until the money arrives.
+  let watching = 0;
+  function watchFunding(first = 4000) {
+    const run = ++watching; let tries = 0;
+    const tick = async () => {
+      if (run !== watching || tries++ > 200) return;
+      try { const r = await api('wallet_refresh', { token: getToken() }); if (r.credited) { if (!$('dep-modal').hidden) closeDeposit(); say('Money added to your wallet.'); await load(); return; } } catch (e) { /* try again */ }
+      setTimeout(tick, tries < 40 ? 3000 : 6000);
+    };
+    setTimeout(tick, first);
+  }
+  document.addEventListener('visibilitychange', () => { if (!document.hidden && !$('dep-modal').hidden && S.user) watchFunding(300); });
+
+  // Refresh the balance whenever the person opens a wallet page (for example after paying on Monnify).
+  window.addEventListener('sc:page', async (e) => {
+    if (!['home', 'account', 'fund', 'withdraw'].includes(e.detail) || !S.enabled || !sb) return;
+    if (e.detail !== 'home' && S.user) { try { await api('wallet_refresh', { token: getToken() }); } catch (x) { /* ignore */ } }
+    load();
+  });
+
+  render();
+  shopConfig().then((c) => {
+    // The publishable key is public by design (row-level security protects the data). Vercel settings, when present, win.
+    const SB_URL = c.supabaseUrl || 'https://dqkgwelqtybwhyfwywvt.supabase.co';
+    const SB_KEY = c.supabaseKey || 'sb_publishable_1BgStNnDnD7j5Hbu1TniGQ_TgeiqwL5';
+    if (window.supabase) {
+      sb = window.supabase.createClient(SB_URL, SB_KEY, { auth: { persistSession: true, autoRefreshToken: true, detectSessionInUrl: true } });
+      sb.auth.onAuthStateChange((ev) => {
+        if (ev === 'PASSWORD_RECOVERY') { setTimeout(() => { location.hash = 'account'; $('resetform').hidden = false; load(); }, 0); }
+        else if (['SIGNED_IN', 'SIGNED_OUT', 'USER_UPDATED'].includes(ev)) setTimeout(load, 0);
+      });
+    }
+    S.enabled = !!sb; render(); load();
+  }).catch(() => {});
+})();
+</script>
+<script>
+document.getElementById('trackform').addEventListener('submit', e => {
+  e.preventDefault();
+  let v = document.getElementById('tracktoken').value.trim();
+  const i = v.indexOf('#');
+  if (i >= 0) v = v.slice(i + 1);
+  if (v) location.href = '/order.html#' + encodeURIComponent(v);
+});
+</script>
+<script>
+/* ---------- Notifications: wallet activity + anything pushed with scNotify(title, text, href) ---------- */
+(function(){
+  const KEY='sc_notes', SEEN='sc_notes_seen';
+  const ls={get(k,d){try{return JSON.parse(localStorage.getItem(k))??d}catch(e){return d}},set(k,v){try{localStorage.setItem(k,JSON.stringify(v))}catch(e){}}};
+  let pushed=ls.get(KEY,[]), feed=[];
+  const $=id=>document.getElementById(id);
+  const naira=n=>'\u20A6'+Number(n||0).toLocaleString('en-NG');
+  const all=()=>pushed.concat(feed).sort((a,b)=>b.t-a.t).slice(0,50);
+  const unread=()=>{const seen=ls.get(SEEN,0);return all().filter(n=>n.t>seen).length};
+  function badge(){const c=unread(),b=$('bell-n');b.hidden=!c;b.textContent=c>9?'9+':c}
+  function draw(){
+    const box=$('nlist'),seen=ls.get(SEEN,0),list=all();
+    box.replaceChildren();$('nempty').hidden=list.length>0;$('markread').hidden=!list.length;
+    list.forEach(n=>{
+      const a=document.createElement(n.href?'a':'div');a.className='note'+(n.t>seen?' new':'');if(n.href)a.href=n.href;
+      const i=document.createElement('span');i.className='ni';i.textContent=n.icon||'\u2605';
+      const w=document.createElement('span');w.className='nb';
+      const b=document.createElement('b');b.textContent=n.title;
+      const p=document.createElement('small');p.textContent=n.text||'';
+      const d=document.createElement('em');d.textContent=new Date(n.t).toLocaleString('en-NG',{day:'numeric',month:'short',hour:'numeric',minute:'2-digit'});
+      w.append(b,p,d);a.append(i,w);box.append(a);
+    });
+  }
+  window.scNotify=(title,text,href)=>{pushed.unshift({id:'p'+Date.now(),t:Date.now(),title,text,href});pushed=pushed.slice(0,30);ls.set(KEY,pushed);badge();draw()};
+  window.scFeed=u=>{
+    feed=((u&&u.transactions)||[]).slice(0,10).map(t=>{
+      const debit=t.direction==='debit',ts=t.createdAt?new Date(t.createdAt).getTime():0;
+      return {id:'t'+(t.id||ts),t:ts,icon:debit?'\u2212':'+',title:t.title||(debit?'Wallet payment':'Wallet funded'),text:(debit?'\u2212':'+')+naira(Math.abs(t.amount))+(t.status?' \u00B7 '+t.status:''),href:'#account'};
+    }).filter(n=>n.t);
+    badge();draw();
+  };
+  $('markread').onclick=()=>{ls.set(SEEN,Date.now());badge();draw()};
+  window.addEventListener('sc:page',e=>{if(e.detail==='notifications'){draw();setTimeout(()=>{ls.set(SEEN,Date.now());badge()},1500)}});
+  badge();draw();
+})();
+</script>
+<script>
+/* ---------- Sign in / sign up polish (UI only; your login/register handlers are unchanged) ---------- */
+(function(){
+  const $=id=>document.getElementById(id), T={login:['Welcome back','Sign in to use your wallet and see your orders.'],register:['Create your account','It takes a minute. Then fund your wallet and order faster.']};
+  const set=m=>{$('auth-title').textContent=T[m][0];$('auth-sub').textContent=T[m][1]};
+  document.querySelectorAll('[data-auth]').forEach(b=>b.addEventListener('click',()=>set(b.dataset.auth)));
+  document.querySelectorAll('[data-switch]').forEach(b=>b.addEventListener('click',()=>{const t=document.querySelector('[data-auth="'+b.dataset.switch+'"]');t&&t.click()}));
+  document.querySelectorAll('.eye').forEach(b=>b.addEventListener('click',()=>{const i=b.parentNode.querySelector('input'),show=i.type==='password';i.type=show?'text':'password';b.classList.toggle('on',show);b.setAttribute('aria-label',show?'Hide password':'Show password')}));
+  const pw=$('regform').elements.password,m=$('meter');
+  pw.addEventListener('input',()=>{const v=pw.value;let n=0;if(v.length>=6)n++;if(v.length>=10)n++;if(/[A-Z]/.test(v)&&/[a-z]/.test(v))n++;if(/\d/.test(v)&&/[^A-Za-z0-9]|\d{2,}/.test(v))n++;if(!v)n=0;m.dataset.s=n;$('meter-t').textContent=['','Weak','Fair','Good','Strong'][n]});
+  $('regform').addEventListener('submit',e=>{const er=$('regerr');
+    if(pw.value!==$('regconfirm').value){e.preventDefault();e.stopImmediatePropagation();er.textContent='Passwords do not match.';er.hidden=false}else er.hidden=true},true);
+  window.addEventListener('sc:page',e=>{if(e.detail==='account'){const n=$('bell-n'),c=$('me-nn');c.hidden=n.hidden;c.textContent=n.textContent}});
+})();
+</script>
+<script>
+/* ---------- Check the Telegram name before buying or gifting ---------- */
+(function () {
+  const ids = ['buy', 'premium', 'gift'];
+  const forms = ids.map((id) => document.getElementById(id));
+  const norm = (v) => v.trim().replace(/^@+/, '').toLowerCase();
+  const valid = (v) => /^[a-z][a-z0-9_]{3,31}$/.test(norm(v));
+  const states = new Map();
+  const check = {};
+  forms.forEach((f) => {
+    const input = f.elements.username;
+    const card = document.createElement('div');
+    card.className = 'ucard'; card.hidden = true; card.setAttribute('aria-live', 'polite');
+    input.closest('label').after(card);
+    const st = { ok: false, value: '', run: 0, timer: 0 };
+    states.set(f, st);
+    function show(kind, content) { card.className = 'ucard ' + kind; card.replaceChildren(...content); card.hidden = false; }
+    async function verify() {
+      const value = norm(input.value);
+      if (!valid(input.value)) { st.ok = false; card.hidden = true; return false; }
+      if (st.ok && st.value === value) return true;
+      const run = ++st.run; st.ok = false;
+      show('wait', ['Checking Telegram...']);
+      try {
+        const r = await api('verify_user', { username: input.value.trim() });
+        if (run !== st.run) return false;
+        if (!r.verified) { show('bad', [r.message || 'We could not find that username.']); return false; }
+        st.ok = true; st.value = value;
+        const av = el('span', { className: 'av' }, (r.name || r.username).replace(/^@/, '').charAt(0).toUpperCase());
+        if (r.photo) { const img = el('img', { src: r.photo, alt: '', referrerPolicy: 'no-referrer' }); img.onerror = () => img.remove(); av.append(img); }
+        const un = el('span', { className: 'un' }, el('b', null, r.name || 'Username accepted'), el('span', null, r.username));
+        show('', [av, un, el('span', { className: 'vf' }, 'Verified')]);
+        return true;
+      } catch (e) { if (run === st.run) show('bad', [e.message]); return false; }
+    }
+    check[f.id] = verify;
+    input.addEventListener('input', () => {
+      clearTimeout(st.timer); st.ok = false; st.run += 1; card.hidden = true;
+      if (valid(input.value)) st.timer = setTimeout(verify, 600);
+    });
+    input.addEventListener('blur', () => { if (!st.ok && valid(input.value)) verify(); });
+  });
+  // The pay button only works once the name has been checked, so a wrong username cannot be paid for.
+  document.addEventListener('submit', (e) => {
+    const st = states.get(e.target);
+    if (!st) return;
+    const now = norm(e.target.elements.username.value);
+    if (st.ok && st.value === now) return;
+    e.preventDefault(); e.stopImmediatePropagation();
+    say('Check the Telegram name that appears, then press the button again.', true);
+    check[e.target.id]().then((ok) => { if (ok) say(''); });
+  }, true);
+  // Pre-filled names (remembered username, "Buy again") are checked too.
+  const refill = () => forms.forEach((f) => { if (f.elements.username.value) f.elements.username.dispatchEvent(new Event('input')); });
+  const again = document.getElementById('againgo');
+  if (again) again.addEventListener('click', () => setTimeout(refill, 80));
+  setTimeout(refill, 600);
+})();
+
+/* ---------- Sell in two steps, with the bank picked from a list ---------- */
+(function () {
+  const f = document.getElementById('sell'), e = f.elements;
+  const $ = (id) => document.getElementById(id);
+  const list = $('sell-banklist'), nameBox = $('sell-acctname'), manual = $('sell-manual');
+  let step = 1, banks = [], verified = '', run = 0, timer = 0, manualMode = false;
+  try { banks = JSON.parse(sessionStorage.getItem('sc_banks') || '[]'); } catch (x) { banks = []; }
+
+  function showName(text, kind) { nameBox.hidden = !text; nameBox.textContent = text || ''; nameBox.className = 'acctname ' + (kind || ''); }
+  function goTo(n) {
+    step = n;
+    $('sell-s1').hidden = n !== 1; $('sell-s2').hidden = n !== 2;
+    [...$('sell-steps').children].forEach((s, i) => s.classList.toggle('on', i + 1 === n));
+    if (n === 2) { $('sell-sum-label').textContent = 'You receive for ' + Number(e.stars.value).toLocaleString('en-NG') + ' Stars'; $('sell-sum-total').textContent = $('sell-total').textContent; loadBanks().then(() => { if (!banks.length) useManual(); }); }
+    say('');
+    f.scrollIntoView({ block: 'nearest' });
+  }
+  $('sell-next').onclick = () => {
+    const user = e.username.value.trim().replace(/^@+/, ''), stars = Number(e.stars.value);
+    if (!/^[A-Za-z][A-Za-z0-9_]{3,31}$/.test(user)) return say('Enter your Telegram username, for example @yourname.', true);
+    if (!Number.isInteger(stars) || stars < 50 || stars > 1000000) return say('Enter between 50 and 1,000,000 Stars.', true);
+    goTo(2);
+  };
+  $('sell-back').onclick = () => goTo(1);
+
+  async function loadBanks() {
+    if (banks.length) return;
+    try {
+      const r = await api('banks'); banks = r.banks || [];
+      try { sessionStorage.setItem('sc_banks', JSON.stringify(banks)); } catch (x) { /* ignore */ }
+    } catch (x) { /* the manual way is used instead */ }
+  }
+  function useManual() { // the bank list could not be loaded: type the details instead
+    manualMode = true; manual.hidden = false; e.bankSearch.placeholder = 'Type your bank name';
+  }
+  function draw() {
+    const q = e.bankSearch.value.trim().toLowerCase();
+    list.replaceChildren();
+    (q ? banks.filter((b) => b.name.toLowerCase().includes(q)) : banks).slice(0, 8).forEach((b) => {
+      const li = document.createElement('li'), btn = document.createElement('button');
+      li.setAttribute('role', 'option'); btn.type = 'button'; btn.textContent = b.name; btn.onclick = () => pick(b);
+      li.append(btn); list.append(li);
+    });
+    if (!list.children.length) { const li = document.createElement('li'); li.className = 'none'; li.textContent = banks.length ? 'No bank found' : 'Loading banks...'; list.append(li); }
+    list.hidden = false;
+  }
+  function pick(b) { e.bankSearch.value = b.name; e.bankCode.value = b.code; e.bankName.value = b.name; list.hidden = true; lookup(); }
+  function lookup() {
+    clearTimeout(timer); verified = ''; e.accountName.value = ''; showName('');
+    const num = e.accountNumber.value.trim();
+    if (manualMode || !e.bankCode.value || !/^\d{10}$/.test(num)) return;
+    const mine = ++run; showName('Checking account...', 'wait');
+    timer = setTimeout(async () => {
+      try {
+        const r = await api('resolve', { bankCode: e.bankCode.value, accountNumber: num });
+        if (mine !== run) return;
+        verified = e.bankCode.value + ':' + num; e.accountName.value = r.accountName; showName(r.accountName, 'ok');
+      } catch (x) { if (mine === run) showName(x.message, 'bad'); }
+    }, 250);
+  }
+  e.bankSearch.addEventListener('focus', () => { if (manualMode) return; draw(); loadBanks().then(draw); });
+  e.bankSearch.addEventListener('input', () => { e.bankCode.value = ''; e.bankName.value = e.bankSearch.value.trim(); lookup(); if (!manualMode) draw(); });
+  e.accountNumber.addEventListener('input', () => { e.accountNumber.value = e.accountNumber.value.replace(/\D/g, '').slice(0, 10); lookup(); });
+  document.addEventListener('click', (ev) => { if (!ev.target.closest('#sell-bankpick')) list.hidden = true; });
+
+  // Enter on step 1 goes to step 2. On step 2 the details are checked before the order is created.
+  document.addEventListener('submit', (ev) => {
+    if (ev.target !== f) return;
+    const stop = (msg) => { ev.preventDefault(); ev.stopImmediatePropagation(); if (msg) say(msg, true); };
+    if (step === 1) return stop() || $('sell-next').click();
+    const num = e.accountNumber.value.trim();
+    if (!/^\d{10}$/.test(num)) return stop('The account number must be 10 digits.');
+    if (manualMode) {
+      if (!e.bankName.value.trim()) return stop('Type your bank name.');
+      if (!e.accountNameManual.value.trim()) return stop('Type the account name.');
+      e.accountName.value = e.accountNameManual.value.trim();
+      return;
+    }
+    if (!e.bankCode.value) return stop('Choose your bank from the list.');
+    if (verified !== e.bankCode.value + ':' + num) return stop('Wait for your account name to show, then try again.');
+  }, true);
+})();
+</script>
+</body>
+</html>
