@@ -1,0 +1,1615 @@
+// StarCash server. Secrets are read from Vercel environment variables and never sent to visitors.
+const crypto = require('crypto');
+
+const env = (name) => process.env[name] || '';
+
+class UserError extends Error {
+  constructor(message, code = 400) { super(message); this.code = code; }
+}
+
+const kobo = (naira) => Math.round(Number(naira) * 100);
+const naira = (k) => '₦' + (k / 100).toLocaleString('en-NG', { minimumFractionDigits: 2, maximumFractionDigits: 2 });
+const text = (v, max = 300) => (typeof v === 'string' ? v.trim().slice(0, max) : '');
+// Deposit bank charges (Naira): [largest amount in this band, charge]. The charge is added on top of the deposit.
+const DEPOSIT_TIERS = [[10000, 200], [20000, 400], [30000, 500], [50000, 600], [100000, 1000], [200000, 1500]];
+const MIN_DEPOSIT = 1000, MAX_DEPOSIT = DEPOSIT_TIERS[DEPOSIT_TIERS.length - 1][0];
+const depositFee = (amount) => (DEPOSIT_TIERS.find(([upTo]) => amount <= upTo) || DEPOSIT_TIERS[DEPOSIT_TIERS.length - 1])[1];
+const MIN_WITHDRAW = 500, MAX_WITHDRAW = 500000; // Naira, the amount that leaves the wallet
+// Withdrawal charge (Naira): [largest amount in this band, charge]. It comes out of the amount: the bank gets the amount minus the charge.
+const WITHDRAW_TIERS = [[9999, 100], [20000, 200], [50000, 500], [100000, 1000], [MAX_WITHDRAW, 2000]];
+const withdrawFee = (amount) => (WITHDRAW_TIERS.find(([upTo]) => amount <= upTo) || WITHDRAW_TIERS[WITHDRAW_TIERS.length - 1])[1];
+const random = (bytes) => crypto.randomBytes(bytes).toString('hex');
+
+/* ---------- Database (Supabase REST) ---------- */
+
+async function db(method, table, query = {}, body) {
+  const key = env('SUPABASE_SECRET_KEY');
+  const headers = { apikey: key, 'Content-Type': 'application/json', Prefer: 'return=representation' };
+  if (key.startsWith('eyJ')) headers.Authorization = 'Bearer ' + key; // older service_role keys
+  const url = env('SUPABASE_URL').replace(/\/+$/, '') + '/rest/v1/' + table + '?' + new URLSearchParams(query);
+  const res = await fetch(url, { method, headers, body: body ? JSON.stringify(body) : undefined, signal: AbortSignal.timeout(15000) });
+  const raw = await res.text();
+  if (!res.ok) throw new Error('Database error ' + res.status + ': ' + raw);
+  return raw ? JSON.parse(raw) : [];
+}
+
+async function findOrder(field, value) {
+  const rows = await db('GET', 'orders', { [field]: 'eq.' + value, limit: '1' });
+  return rows[0] || null;
+}
+
+async function insertOrder(order) {
+  const now = Date.now();
+  const rows = await db('POST', 'orders', {}, { token: random(16), created_at: now, updated_at: now, ...order });
+  return rows[0];
+}
+
+// Changes an order. "only" limits the change to rows still in that state.
+async function updateOrder(id, changes, only = {}) {
+  const query = { id: 'eq.' + id };
+  for (const [k, v] of Object.entries(only)) query[k] = 'eq.' + v;
+  const rows = await db('PATCH', 'orders', query, { ...changes, updated_at: Date.now() });
+  return rows.length === 1;
+}
+
+async function limit(req, action, max, seconds) {
+  const ip = String(req.headers['x-real-ip'] || req.headers['x-forwarded-for'] || 'unknown').split(',')[0].trim();
+  const now = Date.now();
+  await db('DELETE', 'hits', { at: 'lt.' + (now - 3600000) });
+  await db('POST', 'hits', {}, { ip, action, at: now }); // record first, then count
+  const rows = await db('GET', 'hits', { ip: 'eq.' + ip, action: 'eq.' + action, at: 'gt.' + (now - seconds * 1000), select: 'at' });
+  if (rows.length > max) throw new UserError('Too many tries. Wait a few minutes.', 429);
+}
+
+/* ---------- STAR RIGHT API ---------- */
+
+async function sr(method, path, body, idemKey, seconds = 25) {
+  let base = env('STAR_API_BASE') || 'https://starright.com.ng/api/v1';
+  if (!base.startsWith('https://') && !base.startsWith('http://127.0.0.1')) base = 'https://starright.com.ng/api/v1';
+  if (!env('STAR_RIGHT_API_KEY')) return { http: 0, data: {}, error: 'STAR_RIGHT_API_KEY is not set in Vercel.' };
+
+  const headers = { Authorization: 'Bearer ' + env('STAR_RIGHT_API_KEY'), Accept: 'application/json' };
+  let url = base + path;
+  const options = { method, headers, redirect: 'manual', signal: AbortSignal.timeout(seconds * 1000) };
+  if (method === 'POST') {
+    headers['Content-Type'] = 'application/json';
+    options.body = JSON.stringify(body);
+  } else if (body) {
+    url += '?' + new URLSearchParams(body);
+  }
+  if (idemKey) headers['Idempotency-Key'] = idemKey;
+
+  let res, json;
+  try {
+    res = await fetch(url, options);
+  } catch (e) {
+    return { http: 0, data: {}, error: 'No answer from the API.' };
+  }
+  try {
+    json = await res.json();
+    if (!json || typeof json !== 'object') throw new Error();
+  } catch (e) {
+    return { http: res.status, data: {}, error: 'The API sent an unreadable answer (HTTP ' + res.status + ').' };
+  }
+  // The docs show results inside "data". Top-level fields are kept as a fallback.
+  const data = json.data && typeof json.data === 'object' ? { ...json, ...json.data } : { ...json };
+  delete data.data;
+  const message = [json.message, json.error, data.message, json.error && json.error.message, data.error].find((m) => typeof m === 'string' && m) || '';
+  return { http: res.status, data, error: res.ok ? '' : message || 'API error (HTTP ' + res.status + ').' };
+}
+
+const orderIdOf = (data) => String(data.order_id ?? data.id ?? '');
+const statusOf = (data) => (typeof data.status === 'string' ? data.status.toLowerCase() : '');
+const isNumber = (v) => v !== null && v !== '' && !Number.isNaN(Number(v));
+
+/* ---------- Settings and prices ---------- */
+
+const PRODUCTS = ['buy', 'sell', 'p3', 'p6', 'p12'];
+const DEFAULTS = {
+  siteName: 'StarCash', supportTelegram: '', bankName: '', accountNumber: '', accountName: '', priceUsername: '',
+  // mode "amount" or "percent" follows STAR RIGHT's price. Mode "fixed" is your own price.
+  pricing: {
+    buy: { mode: 'amount', value: 5 }, sell: { mode: 'amount', value: 1 },
+    p3: { mode: 'amount', value: 1000 }, p6: { mode: 'amount', value: 1500 }, p12: { mode: 'amount', value: 2000 },
+  },
+  // What Monnify charges YOU (used only for profit reports). Blank means not set.
+  monnify: { depositPercent: '', depositCap: '', depositFlat: '', payoutFlat: '' },
+  // Referral: the inviter earns "reward" (Naira) when the friend's first order earns you at least "minMargin" (Naira).
+  referral: { enabled: true, reward: 100, minMargin: 100, monthlyCap: 20 },
+};
+const COSTS_LAST = 15 * 60 * 1000;
+
+async function readRow(key) {
+  const rows = await db('GET', 'settings', { key: 'eq.' + key, limit: '1' });
+  if (!rows.length) throw new Error('The settings table is empty. Run schema.sql in Supabase.');
+  return rows[0].value || {};
+}
+const writeRow = (key, value) => db('PATCH', 'settings', { key: 'eq.' + key }, { value });
+
+async function loadShop() {
+  const saved = await readRow('shop');
+  return { ...DEFAULTS, ...saved, pricing: { ...DEFAULTS.pricing, ...saved.pricing }, monnify: { ...DEFAULTS.monnify, ...saved.monnify }, referral: { ...DEFAULTS.referral, ...saved.referral } };
+}
+
+function ready(shop) {
+  return Boolean(env('STAR_RIGHT_API_KEY') && shop.bankName && shop.accountNumber && shop.accountName);
+}
+
+// Your price in kobo, worked out from STAR RIGHT's price (cost) for "units" items.
+function priceFor(rule, product, cost, units) {
+  const value = Number(rule.value);
+  if (rule.mode === 'fixed') return units * kobo(value);
+  if (cost === null || cost === undefined) return null;
+  const sign = product === 'sell' ? -1 : 1; // when buying from customers you keep the difference
+  if (rule.mode === 'amount') {
+    const price = cost + sign * units * kobo(value);
+    return sign < 0 ? Math.floor(price + 1e-6) : Math.ceil(price - 1e-6);
+  }
+  const price = (cost * (100 + sign * value)) / 100;
+  return sign < 0 ? Math.floor(price + 1e-6) : Math.ceil(price - 1e-6);
+}
+
+const costOf = (costs, product) => (costs[product] === undefined ? null : costs[product]);
+
+// Asks STAR RIGHT for current prices. Quotes do not buy anything.
+async function fetchCosts(shop) {
+  const old = await readRow('costs');
+  const costs = { ...old, tried: Date.now() };
+  await writeRow('costs', costs); // marked first, so many visitors do not all ask at once
+  const errors = [];
+  const ask = async (product, path, body, field, units) => {
+    const r = await sr('POST', path, body, '', 15);
+    const total = r.data[field];
+    if (r.error || r.data.currency !== 'NGN' || !isNumber(total)) {
+      errors.push(product + ': ' + (r.error || 'unexpected price answer'));
+      return;
+    }
+    costs[product] = kobo(total) / units;
+    const balance = r.data.wallet_balance ?? r.data.balance;
+    if (isNumber(balance)) costs.balance = kobo(balance);
+  };
+  const jobs = [ask('sell', '/stars/sell/quote.php', { stars: 100 }, 'min_payout', 100)];
+  if (shop.priceUsername) {
+    jobs.push(ask('buy', '/stars/quote.php', { username: shop.priceUsername, stars: 100 }, 'max_total', 100));
+    for (const months of [3, 6, 12]) {
+      jobs.push(ask('p' + months, '/premium/quote.php', { username: shop.priceUsername, months }, 'max_total', 1));
+    }
+  } else {
+    errors.push('Save a "Telegram username for price checks" to get buy and Premium prices.');
+  }
+  await Promise.all(jobs);
+  if (errors.length < jobs.length) costs.at = Date.now();
+  await writeRow('costs', costs);
+  return { costs, errors };
+}
+
+async function publicConfig() {
+  const shop = await loadShop();
+  let costs = await readRow('costs');
+  if (ready(shop) && Date.now() - (costs.tried || 0) > COSTS_LAST) {
+    ({ costs } = await fetchCosts(shop));
+  }
+  const prices = {};
+  for (const p of PRODUCTS) {
+    const k = priceFor(shop.pricing[p], p, costOf(costs, p), 1);
+    prices[p] = k !== null && k > 0 ? k / 100 : null;
+  }
+  const supabaseKey = env('SUPABASE_PUBLISHABLE_KEY'); // the public key is meant for browsers; never put the secret key here
+  return { siteName: shop.siteName, supportTelegram: shop.supportTelegram, prices, ready: ready(shop), fees: { depositTiers: DEPOSIT_TIERS, minDeposit: MIN_DEPOSIT, withdrawTiers: WITHDRAW_TIERS, minWithdraw: MIN_WITHDRAW, personalFee: PERSONAL_FEE }, autoPayout: payoutOn(), telegramBot: telegramOn() ? env('TELEGRAM_BOT_USERNAME').replace(/^@/, '') : '',
+    wallet: !!supabaseKey, supabaseUrl: supabaseKey ? env('SUPABASE_URL') : '', supabaseKey };
+}
+
+async function saveSettings(input) {
+  const shop = {
+    siteName: text(input.siteName, 40) || 'StarCash',
+    supportTelegram: text(input.supportTelegram, 40).replace(/^@+/, ''),
+    bankName: text(input.bankName, 60),
+    accountNumber: text(input.accountNumber, 20),
+    accountName: text(input.accountName, 100),
+    priceUsername: text(input.priceUsername, 40) ? cleanUsername(input.priceUsername) : '',
+    pricing: {},
+  };
+  const rf = input.referral || {}, num = (v, lo, hi, name) => { const n = Number(v); if (!Number.isFinite(n) || n < lo || n > hi) throw new UserError('Referral: ' + name + ' must be from ' + lo + ' to ' + hi + '.'); return n; };
+  shop.referral = { enabled: rf.enabled !== 'off' && rf.enabled !== false, reward: num(rf.reward, 0, 10000, 'reward'), minMargin: num(rf.minMargin, 0, 100000, 'minimum margin'), monthlyCap: Math.floor(num(rf.monthlyCap, 1, 1000, 'monthly limit')) };
+  if (shop.referral.enabled && shop.referral.reward > shop.referral.minMargin) throw new UserError('Referral: the minimum margin must be at least the reward, or a referral could lose you money.');
+  shop.monnify = {};
+  for (const k of ['depositPercent', 'depositCap', 'depositFlat', 'payoutFlat']) {
+    const v = String((input.monnify || {})[k] ?? '').trim(), n = Number(v);
+    if (v !== '' && (!Number.isFinite(n) || n < 0 || n > 100000)) throw new UserError('Monnify costs: enter numbers that are 0 or more.');
+    shop.monnify[k] = v === '' ? '' : n;
+  }
+  if (shop.accountNumber && !/^\d{10}$/.test(shop.accountNumber)) throw new UserError('The account number must be 10 digits.');
+  const costs = await readRow('costs');
+  const names = { buy: 'Buy Stars', sell: 'Sell Stars', p3: 'Premium 3 months', p6: 'Premium 6 months', p12: 'Premium 12 months' };
+  for (const p of PRODUCTS) {
+    const rule = (input.pricing || {})[p] || {};
+    const raw = String(rule.value ?? '').trim();
+    const value = Number(raw);
+    if (!['fixed', 'amount', 'percent'].includes(rule.mode) || raw === '' || !Number.isFinite(value) || value < 0 || value > 10000000) {
+      throw new UserError(names[p] + ': enter a number that is 0 or more.');
+    }
+    if (rule.mode === 'fixed' && value <= 0) throw new UserError(names[p] + ': your price must be more than 0.');
+    if (p === 'sell' && rule.mode === 'percent' && value >= 100) throw new UserError('Sell Stars: the percentage must be below 100.');
+    shop.pricing[p] = { mode: rule.mode, value };
+    const cost = costOf(costs, p);
+    const price = priceFor(shop.pricing[p], p, cost, 1);
+    if (cost !== null && price !== null && (p === 'sell' ? price > cost || price <= 0 : price < cost)) {
+      throw new UserError(names[p] + ': this price would lose money. STAR RIGHT price is ' + naira(cost) + '.');
+    }
+  }
+  await writeRow('shop', shop);
+  return shop;
+}
+
+/* ---------- Orders ---------- */
+
+function cleanUsername(value) {
+  const u = text(value, 40).replace(/^@+/, '');
+  if (!/^[A-Za-z][A-Za-z0-9_]{3,31}$/.test(u)) throw new UserError('Enter a correct Telegram username, for example @yourname.');
+  return '@' + u;
+}
+
+const quoteBody = (o) => (o.type === 'premium' ? { username: o.username, months: o.months } : { username: o.username, stars: o.stars });
+
+// Gets a fresh API price and refuses it if it would lose you money.
+async function buyQuote(o) {
+  const r = await sr('POST', o.type === 'premium' ? '/premium/quote.php' : '/stars/quote.php', quoteBody(o));
+  if (r.error) return { error: r.error };
+  const { currency, max_total: max } = r.data;
+  if (typeof currency !== 'string' || !isNumber(max)) return { error: 'The price answer did not contain currency and max_total.' };
+  if (currency !== 'NGN') return { error: 'Your API wallet is in ' + currency + ', but this shop sells in NGN.' };
+  if (o.amount !== undefined && kobo(max) > Number(o.amount)) return { error: 'API cost ' + naira(kobo(max)) + ' is higher than the customer price. Check your prices.' };
+  const balance = r.data.wallet_balance ?? r.data.balance;
+  if (isNumber(balance) && kobo(balance) < kobo(max)) {
+    return { low: true, error: 'Your STAR RIGHT wallet is too low: it has ' + naira(kobo(balance)) + ' and this order needs ' + naira(kobo(max)) + '. Add money to the wallet.' };
+  }
+  return { error: '', currency, max_total: String(max) };
+}
+
+async function createBuy(shop, type, input) {
+  const o = { type, status: 'awaiting_payment', username: cleanUsername(input.username), stars: 0, months: 0 };
+  if (type === 'premium') {
+    const months = Number(input.months);
+    if (![3, 6, 12].includes(months)) throw new UserError('Choose 3, 6 or 12 months.');
+    o.months = months;
+  } else {
+    const stars = Number(input.stars);
+    if (!Number.isInteger(stars) || stars < 50 || stars > 100000) throw new UserError('Enter between 50 and 100,000 Stars.');
+    o.stars = stars;
+  }
+  const quote = await buyQuote(o); // check it can be delivered before the customer pays
+  if (quote.error) {
+    console.error('Quote failed:', quote.error);
+    throw new UserError(quote.low ? 'This amount is not available right now. Try a smaller amount or contact support.' : 'We cannot take this order right now. Check the username or contact support.');
+  }
+  const product = type === 'premium' ? 'p' + o.months : 'buy';
+  o.api_cost = kobo(quote.max_total);
+  o.amount = priceFor(shop.pricing[product], product, o.api_cost, type === 'premium' ? 1 : o.stars);
+  if (o.amount < o.api_cost) {
+    console.error('Your fixed price for ' + product + ' is below the API cost.');
+    throw new UserError('We cannot take this order right now. Please contact support.');
+  }
+  return insertOrder(o);
+}
+
+// Sends a PAID order. Retries reuse the same Idempotency-Key and details.
+async function sendBuy(id) {
+  const o = await findOrder('id', id);
+  if (!o || o.type === 'sell') return 'Order not found.';
+  const from = o.status;
+  const stuck = from === 'sending' && Date.now() - Number(o.updated_at) > 120000;
+  if (!['awaiting_payment', 'payment_reported', 'review'].includes(from) && !stuck) return 'This order cannot be sent in its present state.';
+  if (o.api_order_id) return 'The API already has this order. Use "Check status".';
+  // Claim the order so two clicks cannot send it at the same time.
+  if (!(await updateOrder(id, { status: 'sending' }, { status: from, updated_at: o.updated_at }))) return 'This order is already being processed.';
+
+  const first = !o.api_payload;
+  let payload, key;
+  if (first) {
+    const quote = await buyQuote(o);
+    if (quote.error) {
+      await updateOrder(id, { status: from === 'sending' ? 'payment_reported' : from, note: quote.error });
+      return quote.error;
+    }
+    payload = { ...quoteBody(o), currency: quote.currency, max_total: quote.max_total };
+    key = 'shop-' + o.type + '-' + id + '-' + random(8);
+    // Saved BEFORE buying, so a lost connection can be retried safely.
+    await updateOrder(id, { api_payload: JSON.stringify(payload), idem_key: key, api_cost: kobo(quote.max_total) });
+  } else {
+    payload = JSON.parse(o.api_payload);
+    key = o.idem_key;
+  }
+
+  const r = await sr('POST', o.type === 'premium' ? '/premium/purchase.php' : '/stars/purchase.php', payload, key, 40);
+  const s = statusOf(r.data);
+  let changes = { api_order_id: orderIdOf(r.data), note: r.error };
+  if (s === 'completed' && r.http === 200) changes.status = 'completed';
+  else if (s === 'rejected') {
+    changes.status = 'rejected';
+    changes.note = 'Rejected by the provider. ' + (r.data.refunded ? 'Your API wallet was refunded. ' : 'Check your API wallet. ') + r.error;
+  } else if (r.http === 202) changes.status = 'pending';
+  else if (first && [400, 401, 409].includes(r.http)) {
+    // Refused on the first try: nothing was bought, so a later try gets a new price.
+    changes = { status: 'payment_reported', api_payload: '', idem_key: '', api_order_id: '', note: r.error };
+  } else {
+    changes.status = 'review';
+    changes.note = 'Result not confirmed. ' + r.error;
+  }
+  await updateOrder(id, changes);
+  return ('Order is now: ' + changes.status + '. ' + changes.note).trim();
+}
+
+async function resetBuy(id) {
+  const o = await findOrder('id', id);
+  const allowed = o && o.type !== 'sell' && (o.status === 'rejected' || (o.status === 'review' && !o.api_order_id));
+  if (!allowed) return 'This order cannot be reset.';
+  await updateOrder(id, { status: 'payment_reported', api_payload: '', idem_key: '', api_order_id: '', note: 'Reset by admin.' }, { status: o.status });
+  return 'Reset. You can send it again.';
+}
+
+async function checkStatus(id) {
+  const o = await findOrder('id', id);
+  if (!o || !o.api_order_id) return 'There is no API order number to check yet.';
+  if (['completed', 'rejected', 'to_pay', 'paid', 'cancelled'].includes(o.status)) return 'This order is already final.';
+  const paths = { stars: '/stars/order-status.php', premium: '/premium/order-status.php', sell: '/stars/sell/order-status.php' };
+  const r = await sr('GET', paths[o.type], { order_id: o.api_order_id });
+  if (r.error) return r.error;
+  const s = statusOf(r.data);
+  let next = null;
+  if (s === 'completed') next = o.type === 'sell' ? 'to_pay' : 'completed';
+  else if (s === 'rejected' && o.type !== 'sell') next = 'rejected';
+  else if (s === 'failed' && o.type === 'sell') next = 'failed';
+  if (next) await updateOrder(id, { status: next, note: '' }, { status: o.status });
+  return 'Provider status: ' + (s || 'unknown');
+}
+
+/* ---------- Monnify: a bank account made for each order, paid automatically ---------- */
+
+const monnifyOn = () => Boolean(env('MONNIFY_API_KEY') && env('MONNIFY_SECRET_KEY') && env('MONNIFY_CONTRACT_CODE'));
+const monnifyBase = () => (env('MONNIFY_BASE_URL') || 'https://api.monnify.com').replace(/\/+$/, '');
+let mnToken = { value: '', until: 0 };
+
+async function mnFetch(method, path, body, auth) {
+  try {
+    const res = await fetch(monnifyBase() + path, {
+      method,
+      headers: { Authorization: auth, 'Content-Type': 'application/json' },
+      body: body ? JSON.stringify(body) : undefined,
+      signal: AbortSignal.timeout(20000),
+    });
+    let json = {};
+    try { json = await res.json(); } catch (e) { /* not JSON */ }
+    if (!res.ok || json.requestSuccessful === false) return { http: res.status, data: json.responseBody || {}, error: json.responseMessage || ('Monnify answered ' + res.status) };
+    return { http: res.status, data: json.responseBody || {}, error: '' };
+  } catch (e) {
+    return { http: 0, data: {}, error: 'Could not reach Monnify.' };
+  }
+}
+
+async function mn(method, path, body) {
+  for (let attempt = 0; attempt < 2; attempt += 1) {
+    if (Date.now() > mnToken.until) {
+      const basic = Buffer.from(env('MONNIFY_API_KEY') + ':' + env('MONNIFY_SECRET_KEY')).toString('base64');
+      const login = await mnFetch('POST', '/api/v1/auth/login', null, 'Basic ' + basic);
+      if (login.error || !login.data.accessToken) return { data: {}, error: login.error || 'Monnify login failed.' };
+      mnToken = { value: login.data.accessToken, until: Date.now() + Math.min(Number(login.data.expiresIn || 3600), 3600) * 1000 - 120000 };
+    }
+    const r = await mnFetch(method, path, body, 'Bearer ' + mnToken.value);
+    if (r.http !== 401) return r;
+    mnToken.until = 0; // token rejected: log in again once
+  }
+  return { data: {}, error: 'Monnify login failed.' };
+}
+
+const toNaira = (kobo) => Number((Number(kobo) / 100).toFixed(2));
+
+// Asks Monnify for a one-time account number for this order. If anything fails the order
+// still works: the customer is shown your normal bank details and you confirm by hand.
+async function attachPayment(o) {
+  if (!monnifyOn() || o.type === 'sell') return;
+  const reference = 'SC-' + o.id + '-' + random(4);
+  const domain = env('PAYMENT_EMAIL_DOMAIN') || 'starcash.vercel.app';
+  const expiresAt = Date.now() + 2 * 3600 * 1000;
+  const wat = new Date(expiresAt + 3600 * 1000).toISOString().slice(0, 19).replace('T', ' '); // Nigerian time
+  const r = await mn('POST', '/api/v1/invoice/create', {
+    amount: toNaira(o.amount),
+    invoiceReference: reference,
+    description: 'StarCash order ' + o.id,
+    currencyCode: 'NGN',
+    contractCode: env('MONNIFY_CONTRACT_CODE'),
+    customerEmail: 'order-' + o.id + '@' + domain,
+    customerName: 'StarCash order ' + o.id,
+    expiryDate: wat,
+  });
+  const d = r.data || {};
+  if (r.error || !d.accountNumber) { console.error('Monnify account not created:', r.error || 'no account number'); return; }
+  const info = { bankName: d.bankName || '', accountNumber: String(d.accountNumber), accountName: d.accountName || '', expiresAt };
+  await updateOrder(o.id, { pay_ref: d.invoiceReference || reference, pay_info: JSON.stringify(info) });
+}
+
+// Asks Monnify whether this order was paid. Safe to call many times: only one caller can claim the order.
+async function checkPayment(o) {
+  if (!monnifyOn() || !o.pay_ref || o.api_order_id) return '';
+  if (!['awaiting_payment', 'payment_reported', 'cancelled'].includes(o.status)) return '';
+  const r = await mn('GET', '/api/v1/invoice/' + encodeURIComponent(o.pay_ref) + '/details');
+  const d = r.data || {};
+  if (r.error || d.invoiceStatus !== 'PAID') return '';
+  const expected = toNaira(o.amount);
+  const short = Number(d.amount) < expected || (d.amountPaid !== undefined && d.amountPaid !== null && Number(d.amountPaid) < expected);
+  if (d.invoiceReference !== o.pay_ref || short) {
+    await updateOrder(o.id, { status: 'review', note: 'Monnify payment does not match this order. Check it by hand.' }, { status: o.status });
+    return '';
+  }
+  if (o.status === 'cancelled') {
+    await updateOrder(o.id, { status: 'review', note: 'Money arrived after this order was cancelled. Send the order or refund the customer.' }, { status: 'cancelled' });
+    return '';
+  }
+  const claimed = await updateOrder(o.id, { status: 'payment_reported', note: 'Payment confirmed automatically by Monnify.' }, { status: o.status, updated_at: o.updated_at });
+  if (!claimed) return '';
+  return sendBuy(o.id);
+}
+
+/* ---------- Customer wallet: adding money through Monnify ---------- */
+
+// Asks Supabase who owns this sign-in token. The token is never trusted without this check.
+async function walletUser(token) {
+  token = text(token, 4000);
+  if (token.length < 20) throw new UserError('Please sign in again.', 401);
+  const key = env('SUPABASE_PUBLISHABLE_KEY') || env('SUPABASE_SECRET_KEY');
+  let res;
+  try {
+    res = await fetch(env('SUPABASE_URL').replace(/\/+$/, '') + '/auth/v1/user', {
+      headers: { apikey: key, Authorization: 'Bearer ' + token }, signal: AbortSignal.timeout(15000),
+    });
+  } catch (e) { throw new UserError('Could not check your sign-in. Try again.', 503); }
+  const u = res.ok ? await res.json().catch(() => null) : null;
+  if (!u || !/^[0-9a-f-]{36}$/i.test(u.id || '')) throw new UserError('Please sign in again.', 401);
+  return { id: u.id, email: u.email || '', name: (u.user_metadata && (u.user_metadata.full_name || u.user_metadata.name)) || '', ref: text((u.user_metadata || {}).ref, 12) };
+}
+
+async function fundWallet(req, input) {
+  if (!monnifyOn()) throw new UserError('Adding money is not available yet. Please contact support.', 503);
+  const user = await walletUser(input.token);
+  await limit(req, 'fund', 8, 600);
+  const amount = Number(input.amount);
+  if (!Number.isInteger(amount) || amount < MIN_DEPOSIT || amount > MAX_DEPOSIT) throw new UserError('Enter an amount from ₦' + MIN_DEPOSIT.toLocaleString('en-NG') + ' to ₦' + MAX_DEPOSIT.toLocaleString('en-NG') + '.');
+  const fee = depositFee(amount);
+  const reference = 'WF-' + random(8);
+  const rows = await db('POST', 'wallet_transactions', {}, { user_id: user.id, direction: 'credit', amount: amount * 100, title: 'Wallet funding', status: 'pending', reference });
+  const tx = rows[0];
+  const expiresAt = Date.now() + 2 * 3600 * 1000;
+  const wat = new Date(expiresAt + 3600 * 1000).toISOString().slice(0, 19).replace('T', ' '); // Nigerian time
+  const domain = env('PAYMENT_EMAIL_DOMAIN') || 'starcash.vercel.app';
+  const r = await mn('POST', '/api/v1/invoice/create', {
+    amount: amount + fee, invoiceReference: reference, description: 'StarCash wallet funding', currencyCode: 'NGN',
+    contractCode: env('MONNIFY_CONTRACT_CODE'),
+    customerEmail: user.email || ('wallet-' + user.id.slice(0, 8) + '@' + domain),
+    customerName: (user.name || 'StarCash customer').slice(0, 60), expiryDate: wat,
+  });
+  const d = r.data || {};
+  if (r.error || !d.accountNumber) {
+    console.error('Wallet account not created:', r.error || 'no account number');
+    await db('PATCH', 'wallet_transactions', { id: 'eq.' + tx.id, status: 'eq.pending' }, { status: 'failed' });
+    throw new UserError('We could not start the payment. Please try again in a minute.', 503);
+  }
+  const info = { bankName: d.bankName || '', accountNumber: String(d.accountNumber), accountName: d.accountName || '', expiresAt, fee };
+  await db('PATCH', 'wallet_transactions', { id: 'eq.' + tx.id }, { pay_info: JSON.stringify(info) });
+  return { ...info, reference, amount, total: amount + fee };
+}
+
+// Asks Monnify if a wallet payment arrived. Safe to run many times: only one caller can flip pending -> completed.
+async function checkWalletPayment(tx) {
+  if (!monnifyOn() || !['pending', 'cancelled'].includes(tx.status) || !/^WF-[a-f0-9]{16}$/.test(tx.reference || '')) return false;
+  const r = await mn('GET', '/api/v1/invoice/' + encodeURIComponent(tx.reference) + '/details');
+  const d = r.data || {};
+  if (r.error) return false;
+  if (d.invoiceStatus !== 'PAID') {
+    if (tx.status === 'pending' && Date.now() - Date.parse(tx.created_at) > 4 * 3600 * 1000 && ['EXPIRED', 'CANCELLED'].includes(d.invoiceStatus)) {
+      await db('PATCH', 'wallet_transactions', { id: 'eq.' + tx.id, status: 'eq.pending' }, { status: 'failed' });
+    }
+    return false;
+  }
+  let fee = 0;
+  try { fee = Number(JSON.parse(tx.pay_info || '{}').fee) || 0; } catch (e) { /* old rows have no fee */ }
+  const expected = Number(tx.amount) / 100 + fee;
+  const short = Number(d.amount) < expected || (d.amountPaid !== undefined && d.amountPaid !== null && Number(d.amountPaid) < expected);
+  if (d.invoiceReference !== tx.reference || short || tx.status === 'cancelled') {
+    // Wrong amount, or money arrived after the customer cancelled: the owner checks it by hand.
+    await db('PATCH', 'wallet_transactions', { id: 'eq.' + tx.id, status: 'eq.' + tx.status }, { status: 'review' });
+    return false;
+  }
+  const done = await db('PATCH', 'wallet_transactions', { id: 'eq.' + tx.id, status: 'eq.pending' }, { status: 'completed' });
+  return done.length === 1;
+}
+
+async function cancelDeposit(req, input) {
+  const user = await walletUser(input.token);
+  await limit(req, 'wallet_cancel', 10, 600);
+  const id = Number(input.id);
+  if (!Number.isInteger(id) || id < 1) throw new UserError('Deposit not found.', 404);
+  const rows = await db('GET', 'wallet_transactions', { id: 'eq.' + id, user_id: 'eq.' + user.id, direction: 'eq.credit', limit: '1' });
+  const tx = rows[0];
+  if (!tx || !/^WF-/.test(tx.reference || '')) throw new UserError('Deposit not found.', 404);
+  if (tx.status !== 'pending') return { message: tx.status === 'completed' ? 'This deposit was already paid.' : 'This deposit is already closed.' };
+  if (await checkWalletPayment(tx).catch(() => false)) return { message: 'Your payment had already arrived. Your wallet is credited.' };
+  const done = await db('PATCH', 'wallet_transactions', { id: 'eq.' + id, status: 'eq.pending' }, { status: 'cancelled' });
+  if (done.length !== 1) return { message: 'This deposit is already closed.' };
+  if (monnifyOn()) await mn('DELETE', '/api/v1/invoice/' + encodeURIComponent(tx.reference) + '/cancel').catch(() => null); // best effort
+  return { message: 'Deposit cancelled. Please do not send money to that account number.' };
+}
+
+async function walletRefresh(input) {
+  const user = await walletUser(input.token);
+  await settleReferrals().catch(() => 0);
+  const mine = await db('GET', 'wallet_transactions', { user_id: 'eq.' + user.id, status: 'eq.pending', order: 'id.desc', limit: '5' });
+  let credited = 0;
+  for (const tx of mine) { try { if (await checkWalletPayment(tx)) credited += 1; } catch (e) { console.error('Wallet check failed:', e.message); } }
+  credited += await syncPersonal(user).catch((e) => { console.error('Personal account check failed:', e.message); return 0; });
+  return { credited };
+}
+
+/* ---------- Sign in with Telegram ---------- */
+
+const telegramOn = () => Boolean(env('TELEGRAM_BOT_TOKEN') && /^@?[A-Za-z][A-Za-z0-9_]{4,31}$/.test(env('TELEGRAM_BOT_USERNAME')));
+const telegramKey = (label, id) => crypto.createHmac('sha256', env('TELEGRAM_BOT_TOKEN')).update('starcash-' + label + ':' + id).digest('hex');
+const authHeaders = (key) => { const h = { apikey: key, 'Content-Type': 'application/json' }; if (key.startsWith('eyJ')) h.Authorization = 'Bearer ' + key; return h; };
+const authUrl = (path) => env('SUPABASE_URL').replace(/\/+$/, '') + '/auth/v1' + path;
+
+// Telegram signs the sign-in data with a key made from the bot token. Only Telegram (and we) can make a valid signature.
+function telegramSigned(data) {
+  const check = Object.keys(data).filter((k) => k !== 'hash').sort().map((k) => k + '=' + data[k]).join('\n');
+  const secret = crypto.createHash('sha256').update(env('TELEGRAM_BOT_TOKEN')).digest();
+  const want = Buffer.from(crypto.createHmac('sha256', secret).update(check).digest('hex'));
+  const given = Buffer.from(String(data.hash || ''));
+  return given.length === want.length && crypto.timingSafeEqual(given, want);
+}
+
+async function authPassword(email, password) {
+  try {
+    const res = await fetch(authUrl('/token?grant_type=password'), { method: 'POST', headers: authHeaders(env('SUPABASE_PUBLISHABLE_KEY') || env('SUPABASE_SECRET_KEY')), body: JSON.stringify({ email, password }), signal: AbortSignal.timeout(15000) });
+    if (!res.ok) return null;
+    const j = await res.json().catch(() => null);
+    return j && j.access_token && j.refresh_token ? j : null;
+  } catch (e) { return null; }
+}
+
+async function authCreate(user) {
+  const res = await fetch(authUrl('/admin/users'), { method: 'POST', headers: authHeaders(env('SUPABASE_SECRET_KEY')), body: JSON.stringify(user), signal: AbortSignal.timeout(15000) });
+  if (res.ok) return true;
+  const raw = await res.text();
+  if (res.status === 422 || /already|exists|registered/i.test(raw)) return true; // someone just made it: fine, we sign in next
+  console.error('Telegram account not created:', res.status, raw.slice(0, 200));
+  return false;
+}
+
+async function telegramLogin(req, input) {
+  if (!telegramOn()) throw new UserError('Telegram sign-in is not available yet.', 503);
+  await limit(req, 'tg_login', 20, 600);
+  const u = input.user && typeof input.user === 'object' ? input.user : {};
+  const keys = Object.keys(u);
+  if (!keys.length || keys.length > 12 || keys.some((k) => !/^[a-z_]{1,30}$/.test(k) || !['string', 'number', 'boolean'].includes(typeof u[k]))) throw new UserError('Telegram sign-in failed. Please try again.', 400);
+  const data = Object.fromEntries(keys.map((k) => [k, String(u[k])]));
+  if (!/^\d{1,15}$/.test(data.id || '') || !telegramSigned(data)) throw new UserError('We could not verify your Telegram sign-in. Please try again.', 401);
+  const age = Date.now() / 1000 - Number(data.auth_date);
+  if (!(age > -60 && age < 600)) throw new UserError('That Telegram sign-in has expired. Please try again.', 401);
+  const id = data.id;
+  const domain = env('PAYMENT_EMAIL_DOMAIN') || 'starcash.vercel.app';
+  // The address is made up and the password comes from a secret, so nobody can pre-register or guess either.
+  const email = 'tg' + id + '.' + telegramKey('email', id).slice(0, 12) + '@telegram.' + domain;
+  const password = telegramKey('password', id);
+  let session = await authPassword(email, password);
+  if (!session) {
+    const name = text([data.first_name, data.last_name].filter(Boolean).join(' '), 80) || (data.username ? '@' + data.username : 'Telegram user');
+    const ref = /^[A-Za-z0-9]{6,12}$/.test(String(input.ref || '')) ? String(input.ref) : '';
+    const made = await authCreate({ email, password, email_confirm: true,
+      user_metadata: { name, telegram_id: id, telegram_username: text(data.username, 40), avatar_url: /^https:\/\//.test(data.photo_url || '') ? text(data.photo_url, 300) : '', ref } });
+    if (made) session = await authPassword(email, password);
+  }
+  if (!session) throw new UserError('We could not sign you in with Telegram. Please try again in a minute.', 503);
+  return { session: { access_token: session.access_token, refresh_token: session.refresh_token, expires_in: session.expires_in, token_type: session.token_type || 'bearer' }, username: data.username || '' };
+}
+
+/* ---------- Personal account: a permanent account number for each customer (needs a NIN) ---------- */
+
+const PERSONAL_FEE = 200; // Naira, one time, taken from the wallet
+const personalShape = (a) => ({ bankName: a.bank_name, accountNumber: a.account_number, accountName: a.account_name });
+const personalRow = async (userId) => (await db('GET', 'personal_accounts', { user_id: 'eq.' + userId, limit: '1' }))[0] || null;
+const syncAt = new Map();
+
+async function personalAccount(input) {
+  const user = await walletUser(input.token);
+  const row = await personalRow(user.id);
+  return { enabled: monnifyOn(), account: row && row.status === 'active' ? personalShape(row) : null, fee: PERSONAL_FEE, name: user.name, tiers: DEPOSIT_TIERS, minDeposit: MIN_DEPOSIT };
+}
+
+async function createPersonalAccount(req, input) {
+  if (!monnifyOn()) throw new UserError('Personal accounts are not available yet. Please contact support.', 503);
+  const user = await walletUser(input.token);
+  await limit(req, 'pa_create', 4, 3600);
+  const nin = String(input.nin || '').replace(/\s+/g, ''); // the NIN is passed to Monnify once and never stored or logged
+  const fullName = text(input.fullName, 80).replace(/\s+/g, ' ');
+  if (!/^\d{11}$/.test(nin)) throw new UserError('Enter your 11-digit NIN.');
+  if (fullName.length < 5 || !fullName.includes(' ')) throw new UserError('Enter your full name as it appears on your NIN.');
+  const row = await personalRow(user.id);
+  if (row && row.status === 'active') return { account: personalShape(row), message: 'You already have a personal account.' };
+  const busyMsg = 'Your account is being set up. Wait a minute, then refresh.';
+  let accountRef;
+  if (row) {
+    accountRef = row.account_ref;
+    if (row.status === 'creating' && Date.now() - Date.parse(row.created_at) < 5 * 60 * 1000) throw new UserError(busyMsg, 409);
+    const won = await db('PATCH', 'personal_accounts', { user_id: 'eq.' + user.id, status: 'eq.' + row.status }, { status: 'creating', created_at: new Date().toISOString() });
+    if (won.length !== 1) throw new UserError(busyMsg, 409); // another request got there first
+  } else {
+    accountRef = 'PA-' + random(8);
+    try { await db('POST', 'personal_accounts', {}, { user_id: user.id, account_ref: accountRef, status: 'creating' }); } catch (e) { throw new UserError(busyMsg, 409); }
+  }
+  const setStatus = (patch) => db('PATCH', 'personal_accounts', { user_id: 'eq.' + user.id }, patch);
+  const feeRef = 'VA-' + random(8);
+  let charged = false;
+  const giveBack = async () => {
+    if (!charged) return;
+    charged = false;
+    await db('POST', 'wallet_transactions', {}, { user_id: user.id, direction: 'credit', amount: PERSONAL_FEE * 100, title: 'Personal account setup refund', status: 'completed', reference: 'VAR-' + feeRef.slice(3), pay_info: JSON.stringify({ accountRef }) })
+      .catch((e) => console.error('REFUND NOT SAVED for user ' + user.id + ' fee ' + feeRef + ': ' + e.message));
+  };
+  try {
+    const left = await db('POST', 'rpc/charge_wallet', {}, { p_user: user.id, p_amount: PERSONAL_FEE * 100, p_reference: feeRef, p_title: 'Personal account setup', p_info: JSON.stringify({ accountRef }) });
+    if (Number(left) < 0) {
+      await setStatus({ status: 'failed' });
+      throw new UserError('You need at least ₦' + PERSONAL_FEE + ' in your wallet to set up your account. Add money first, then come back.');
+    }
+    charged = true;
+    const domain = env('PAYMENT_EMAIL_DOMAIN') || 'starcash.vercel.app';
+    const r = await mn('POST', '/api/v2/bank-transfer/reserved-accounts', {
+      accountReference: accountRef, accountName: fullName, currencyCode: 'NGN', contractCode: env('MONNIFY_CONTRACT_CODE'),
+      customerEmail: user.email || ('wallet-' + user.id.slice(0, 8) + '@' + domain), customerName: fullName, nin, getAllAvailableBanks: false,
+    });
+    const acct = ((r.data || {}).accounts || [])[0] || {};
+    if (r.error || !acct.accountNumber) {
+      console.error('Personal account not created:', r.error || 'no account number'); // never log the request: it holds the NIN
+      await giveBack();
+      await setStatus({ status: 'failed' });
+      throw new UserError('We could not create the account. Check that your NIN and full name match, then try again. Your ₦' + PERSONAL_FEE + ' has been returned.', 422);
+    }
+    const saved = { status: 'active', bank_name: acct.bankName || '', bank_code: acct.bankCode || '', account_number: String(acct.accountNumber), account_name: acct.accountName || r.data.accountName || fullName, fee_ref: feeRef };
+    await setStatus(saved);
+    return { account: personalShape(saved), message: 'Your personal account is ready.' };
+  } catch (e) {
+    if (!(e instanceof UserError)) { await giveBack(); await setStatus({ status: 'failed' }).catch(() => null); }
+    throw e;
+  }
+}
+
+// Money sent to a personal account. The message from Monnify is only a hint: Monnify is asked for the real payment.
+// The charge for the deposit comes out of what was sent (same bands as one-time deposits). Each payment can be credited only once.
+async function creditPersonalDeposit(txRef, hint) {
+  if (!monnifyOn() || !/^MNFY\|[0-9A-Za-z|]{6,80}$/.test(String(txRef))) return false;
+  const reference = 'RA-' + crypto.createHash('sha256').update(txRef).digest('hex').slice(0, 24);
+  if ((await db('GET', 'wallet_transactions', { reference: 'eq.' + reference, select: 'id', limit: '1' })).length) return false;
+  const r = await mn('GET', '/api/v2/transactions/' + encodeURIComponent(txRef));
+  const d = r.data || {};
+  if (r.error || d.paymentStatus !== 'PAID') return false;
+  const accountRef = text((d.product || {}).reference, 40) || (hint && hint.trusted ? text(hint.ref, 40) : '');
+  if (!/^PA-[a-f0-9]{16}$/.test(accountRef)) return false;
+  const acct = (await db('GET', 'personal_accounts', { account_ref: 'eq.' + accountRef, status: 'eq.active', limit: '1' }))[0];
+  if (!acct) return false;
+  const received = Number(d.amountPaid);
+  if (!(received > 0)) return false;
+  const fee = depositFee(received), gross = Math.round(received * 100), credit = gross - fee * 100;
+  const ok = received >= MIN_DEPOSIT && credit > 0;
+  try { // reference is unique, so a payment that is already credited fails here
+    await db('POST', 'wallet_transactions', {}, { user_id: acct.user_id, direction: 'credit', amount: ok ? credit : gross, title: 'Personal account deposit', status: ok ? 'completed' : 'review', reference,
+      pay_info: JSON.stringify(ok ? { fee, received, txRef } : { fee: 0, received, txRef, note: 'Below the minimum deposit. Check it by hand.' }) });
+  } catch (e) { return false; }
+  return ok;
+}
+
+// Looks for payments the webhook missed. Runs when the customer opens a wallet page.
+async function syncPersonal(user) {
+  const row = await personalRow(user.id);
+  if (!row || row.status !== 'active' || !monnifyOn()) return 0;
+  if (Date.now() - (syncAt.get(user.id) || 0) < 20000) return 0;
+  syncAt.set(user.id, Date.now());
+  if (syncAt.size > 500) syncAt.clear();
+  const r = await mn('GET', '/api/v1/bank-transfer/reserved-accounts/transactions?accountReference=' + encodeURIComponent(row.account_ref) + '&page=0&size=10');
+  const list = r.error || !Array.isArray((r.data || {}).content) ? [] : r.data.content;
+  let n = 0;
+  for (const t of list) if (typeof t.transactionReference === 'string' && await creditPersonalDeposit(t.transactionReference, { ref: row.account_ref, trusted: true }).catch(() => false)) n += 1;
+  return n;
+}
+
+/* ---------- Customer wallet: withdraw to a bank account (paid automatically through Monnify) ---------- */
+
+// Automatic payouts need Monnify Disbursements and the number of your Monnify disbursement wallet.
+const payoutOn = () => monnifyOn() && /^\d{10}$/.test(env('MONNIFY_SOURCE_ACCOUNT'));
+const parseInfo = (tx) => { try { return JSON.parse(tx.pay_info || '{}') || {}; } catch (e) { return {}; } };
+const saveInfo = (tx, info) => db('PATCH', 'wallet_transactions', { id: 'eq.' + tx.id }, { pay_info: JSON.stringify(info) });
+
+let bankCache = { list: [], until: 0 };
+async function listBanks() {
+  if (!monnifyOn()) throw new UserError('Bank search is not available yet.', 503);
+  if (bankCache.list.length && Date.now() < bankCache.until) return { banks: bankCache.list };
+  let r = await mn('GET', '/api/v1/banks');
+  if (r.error || !Array.isArray(r.data)) r = await mn('GET', '/api/v1/sdk/transactions/banks');
+  if (r.error || !Array.isArray(r.data)) throw new UserError('Could not load the bank list. Try again.', 503);
+  const seen = new Set();
+  const list = r.data.map((b) => ({ name: text(b.name, 80), code: text(String(b.code || ''), 10) }))
+    .filter((b) => b.name && /^\d{3,6}$/.test(b.code) && !seen.has(b.code) && seen.add(b.code))
+    .sort((a, b) => a.name.localeCompare(b.name));
+  bankCache = { list, until: Date.now() + 6 * 3600 * 1000 };
+  return { banks: list };
+}
+
+// Asks the bank who owns the account. The name always comes from here, never from the browser.
+async function lookupAccount(bankCode, accountNumber) {
+  const q = '?accountNumber=' + encodeURIComponent(accountNumber) + '&bankCode=' + encodeURIComponent(bankCode);
+  let r = await mn('GET', '/api/v2/disbursements/account/validate' + q);
+  if (r.error) r = await mn('GET', '/api/v1/disbursements/account/validate' + q); // older accounts
+  const name = text(r.data && r.data.accountName, 100);
+  if (r.error || !name) throw new UserError('We could not find that account. Check the bank and the account number.');
+  return name;
+}
+
+async function resolveAccount(req, input) {
+  if (input.token) await walletUser(input.token); // signed-in users get a bigger allowance; selling needs no account
+  await limit(req, 'resolve', input.token ? 30 : 15, 600);
+  const bankCode = text(input.bankCode, 10), accountNumber = text(input.accountNumber, 20);
+  if (!/^\d{3,6}$/.test(bankCode)) throw new UserError('Choose your bank.');
+  if (!/^\d{10}$/.test(accountNumber)) throw new UserError('The account number must be 10 digits.');
+  return { accountName: await lookupAccount(bankCode, accountNumber) };
+}
+
+// Turns Monnify's word for a transfer into our status. Only a clear FAILED ever sends the money back.
+async function applyPayoutStatus(tx, info, raw) {
+  const st = String(raw || '').toUpperCase();
+  if (['SUCCESS', 'COMPLETED'].includes(st)) {
+    const done = await db('PATCH', 'wallet_transactions', { id: 'eq.' + tx.id, status: 'eq.pending' }, { status: 'completed' });
+    return done.length === 1 ? 'completed' : 'pending';
+  }
+  if (['FAILED', 'REVERSED', 'CANCELLED', 'REJECTED', 'EXPIRED'].includes(st)) {
+    const done = await db('PATCH', 'wallet_transactions', { id: 'eq.' + tx.id, status: 'eq.pending' }, { status: 'failed' }); // the wallet gets the money back
+    return done.length === 1 ? 'failed' : 'pending';
+  }
+  const note = st === 'PENDING_AUTHORIZATION' ? 'Monnify is waiting for an OTP. Turn off two-factor for transfers, or authorize this transfer in Monnify.' : '';
+  if (info.mnStatus !== st || (info.error || '') !== note) { info.mnStatus = st; info.error = note; await saveInfo(tx, info); }
+  return 'pending';
+}
+
+// Asks Monnify what happened to a transfer we already sent. Safe to run many times.
+async function checkWithdrawal(tx) {
+  if (!monnifyOn() || tx.status !== 'pending') return tx.status;
+  const info = parseInfo(tx);
+  if (!info.payRef) return 'pending';
+  const r = await mn('GET', '/api/v2/disbursements/single/summary?reference=' + encodeURIComponent(info.payRef));
+  if (r.error || !r.data.status) return 'pending';
+  return applyPayoutStatus(tx, info, r.data.status);
+}
+
+// Sends the money. The attempt is written down BEFORE asking Monnify, so the same withdrawal is never sent twice.
+async function sendPayout(tx) {
+  if (tx.status !== 'pending') return tx.status;
+  const info = parseInfo(tx);
+  if (info.payRef) return checkWithdrawal(tx);
+  if (!payoutOn()) return 'pending';
+  const attempts = Number(info.attempts) || 0;
+  const payRef = attempts ? tx.reference + '-' + attempts : tx.reference;
+  info.payRef = payRef; info.attempts = attempts + 1; info.error = '';
+  await saveInfo(tx, info);
+  const r = await mn('POST', '/api/v2/disbursements/single', {
+    amount: Number(info.payout), reference: payRef, narration: 'StarCash withdrawal',
+    destinationBankCode: info.bankCode, destinationAccountNumber: info.accountNumber, destinationAccountName: info.accountName,
+    currency: 'NGN', sourceAccountNumber: env('MONNIFY_SOURCE_ACCOUNT'), async: false,
+  });
+  if (!r.error) return applyPayoutStatus(tx, info, r.data.status);
+  // Refused, or we could not tell. Ask Monnify if it knows this transfer before deciding anything.
+  const known = await mn('GET', '/api/v2/disbursements/single/summary?reference=' + encodeURIComponent(payRef));
+  if (!known.error && known.data.status) return applyPayoutStatus(tx, info, known.data.status);
+  if (r.http >= 400 && r.http < 500 && known.http >= 400 && known.http < 500) {
+    info.payRef = ''; info.error = r.error; await saveInfo(tx, info); // clearly refused: nothing was sent
+  } else {
+    info.error = 'Waiting to confirm with Monnify.'; await saveInfo(tx, info); // unclear: keep the attempt, the scheduler checks it
+  }
+  return 'pending';
+}
+
+async function withdrawWallet(req, input) {
+  const user = await walletUser(input.token);
+  await limit(req, 'withdraw', 5, 600);
+  const amount = Number(input.amount);
+  if (!Number.isInteger(amount) || amount < MIN_WITHDRAW || amount > MAX_WITHDRAW) throw new UserError('Enter an amount from ₦' + MIN_WITHDRAW.toLocaleString('en-NG') + ' to ₦' + MAX_WITHDRAW.toLocaleString('en-NG') + '.');
+  const bankCode = text(input.bankCode, 10), accountNumber = text(input.accountNumber, 20);
+  if (!/^\d{3,6}$/.test(bankCode)) throw new UserError('Choose your bank from the list.');
+  if (!/^\d{10}$/.test(accountNumber)) throw new UserError('The account number must be 10 digits.');
+  const bank = (await listBanks()).banks.find((b) => b.code === bankCode);
+  if (!bank) throw new UserError('Choose your bank from the list.');
+  const accountName = await lookupAccount(bankCode, accountNumber);
+  const fee = withdrawFee(amount);
+  const payout = amount - fee; // the whole amount leaves the wallet; the bank gets it minus the charge
+  const reference = 'WD-' + random(8);
+  const info = { bankName: bank.name, bankCode, accountNumber, accountName, payout, fee };
+  const left = await db('POST', 'rpc/request_withdrawal', {}, { p_user: user.id, p_amount: amount * 100, p_reference: reference, p_info: JSON.stringify(info) });
+  if (Number(left) < 0) throw new UserError('Your wallet balance is not enough for this withdrawal.');
+  const where = bank.name + ' ····' + accountNumber.slice(-4);
+  let status = 'pending';
+  try {
+    const rows = await db('GET', 'wallet_transactions', { reference: 'eq.' + reference, limit: '1' });
+    if (rows[0]) status = await sendPayout(rows[0]);
+  } catch (e) { console.error('Payout did not start:', e.message); }
+  if (input.save === true) await saveBeneficiary(user, { bankCode, bankName: bank.name, accountNumber, accountName }).catch((e) => console.error('Beneficiary not saved:', e.message));
+  const out = { reference, status, balance: Number(left) / 100 };
+  if (status === 'completed') return { ...out, message: naira(payout * 100) + ' has been sent to ' + where + '.' };
+  if (status === 'failed') return { ...out, balance: undefined, message: 'The bank transfer did not go through, so your money is back in your wallet. Please try again.' };
+  return { ...out, message: payoutOn()
+    ? 'Withdrawal on its way: ' + naira(payout * 100) + ' to ' + where + '. It usually arrives within a few minutes.'
+    : 'Withdrawal requested: we will pay ' + naira(payout * 100) + ' to ' + where + ' soon.' };
+}
+
+/* ---------- Saved beneficiaries: accounts the customer withdraws to often ---------- */
+
+const MAX_BENEFICIARIES = 10;
+const beneficiaryShape = (b) => ({ id: b.id, bankCode: b.bank_code, bankName: b.bank_name, accountNumber: b.account_number, accountName: b.account_name });
+
+async function saveBeneficiary(user, b) {
+  const mine = await db('GET', 'beneficiaries', { user_id: 'eq.' + user.id, select: 'id,bank_code,account_number', limit: '50' });
+  if (mine.some((x) => x.bank_code === b.bankCode && x.account_number === b.accountNumber)) return;
+  if (mine.length >= MAX_BENEFICIARIES) return; // full: the customer removes one first
+  await db('POST', 'beneficiaries', {}, { user_id: user.id, bank_code: b.bankCode, bank_name: b.bankName, account_number: b.accountNumber, account_name: b.accountName });
+}
+
+async function listBeneficiaries(input) {
+  const user = await walletUser(input.token);
+  const rows = await db('GET', 'beneficiaries', { user_id: 'eq.' + user.id, order: 'id.desc', limit: String(MAX_BENEFICIARIES) });
+  return { beneficiaries: rows.map(beneficiaryShape), max: MAX_BENEFICIARIES };
+}
+
+async function deleteBeneficiary(req, input) {
+  const user = await walletUser(input.token);
+  await limit(req, 'beneficiary', 30, 600);
+  const id = Number(input.id);
+  if (!Number.isInteger(id) || id < 1) throw new UserError('Account not found.', 404);
+  await db('DELETE', 'beneficiaries', { id: 'eq.' + id, user_id: 'eq.' + user.id });
+  return { message: 'Account removed.' };
+}
+
+/* ---------- Live updates: the customer's latest orders and wallet activity, for notifications ---------- */
+
+async function myUpdates(req, input) {
+  const user = await walletUser(input.token);
+  await limit(req, 'updates', 40, 60);
+  const [orders, wallet] = await Promise.all([
+    db('GET', 'orders', { user_id: 'eq.' + user.id, select: 'id,token,type,status,stars,months,amount,username,created_at', order: 'id.desc', limit: '15' }),
+    db('GET', 'wallet_transactions', { user_id: 'eq.' + user.id, select: 'id,direction,amount,status,reference,title,pay_info', order: 'id.desc', limit: '15' }),
+  ]);
+  return {
+    orders: orders.map((o) => ({ id: o.id, token: o.token, type: o.type, status: o.status, stars: o.stars, months: o.months, username: o.username, amount: Number(o.amount) / 100 })),
+    wallet: wallet.filter((w) => !/^(ADJ|REF)-/.test(w.reference || '')).map((w) => ({ id: w.id, direction: w.direction, status: w.status, amount: Number(w.amount) / 100, kind: /^WD-/.test(w.reference || '') ? 'withdraw' : /^WF-/.test(w.reference || '') ? 'deposit' : 'other' })),
+  };
+}
+
+async function adminWithdrawals() {
+  const pending = await db('GET', 'wallet_transactions', { direction: 'eq.debit', status: 'eq.pending', order: 'id.desc', limit: '100' });
+  const latest = await db('GET', 'wallet_transactions', { direction: 'eq.debit', status: 'neq.pending', order: 'id.desc', limit: '20' });
+  const ids = [...new Set(pending.concat(latest).map((t) => t.user_id))];
+  let names = {};
+  if (ids.length) {
+    const profiles = await db('GET', 'profiles', { id: 'in.(' + ids.join(',') + ')', select: 'id,name' }).catch(() => []);
+    names = Object.fromEntries(profiles.map((p) => [p.id, p.name]));
+  }
+  const shape = (t) => {
+    const info = parseInfo(t);
+    const note = info.error || (info.payRef ? 'Monnify: ' + (info.mnStatus || 'sent') : (payoutOn() ? 'Waiting to be sent' : 'Automatic payout is off'));
+    return { id: t.id, status: t.status, customer: names[t.user_id] || '', createdAt: t.created_at, bankName: info.bankName, accountNumber: info.accountNumber, accountName: info.accountName,
+      amount: info.payout ? naira(Number(info.payout) * 100) : naira(Number(t.amount)), fee: info.fee ? naira(Number(info.fee) * 100) : '', note, auto: !!info.payRef, canSend: !info.payRef && payoutOn() };
+  };
+  return { withdrawals: pending.concat(latest).map(shape) };
+}
+
+async function adminWithdrawAct(input) {
+  const id = Number(input.id);
+  if (!Number.isInteger(id) || id < 1) throw new UserError('Withdrawal not found.');
+  if (input.confirm !== true) return { message: 'Tick the confirmation box first.' };
+  if (!['paid', 'reject', 'send', 'check'].includes(input.act)) throw new UserError('Unknown action.');
+  const tx = (await db('GET', 'wallet_transactions', { id: 'eq.' + id, direction: 'eq.debit', limit: '1' }))[0];
+  if (!tx) throw new UserError('Withdrawal not found.');
+  if (tx.status !== 'pending') return { message: 'This withdrawal is already finished.' };
+  if (input.act === 'send' || input.act === 'check') {
+    if (!payoutOn()) throw new UserError('Automatic payouts are not set up. Add MONNIFY_SOURCE_ACCOUNT in Vercel.');
+    const state = input.act === 'send' ? await sendPayout(tx) : await checkWithdrawal(tx);
+    if (state === 'completed') return { message: 'Monnify paid it. Marked as paid.' };
+    if (state === 'failed') return { message: 'Monnify says it failed. The money went back to the customer wallet.' };
+    const fresh = (await db('GET', 'wallet_transactions', { id: 'eq.' + id, limit: '1' }))[0] || tx;
+    return { message: 'Still waiting. ' + (parseInfo(fresh).error || 'Monnify has not given a final result yet.') };
+  }
+  // Paying by hand or rejecting is only allowed when Monnify has no transfer for it, so nobody is paid twice.
+  if (parseInfo(tx).payRef) return { message: 'Monnify already has a transfer for this. Use "Check status" and wait for its result.' };
+  const next = input.act === 'paid' ? 'completed' : 'failed';
+  const rows = await db('PATCH', 'wallet_transactions', { id: 'eq.' + id, direction: 'eq.debit', status: 'eq.pending' }, { status: next });
+  if (rows.length !== 1) return { message: 'This withdrawal is already finished.' };
+  return { message: next === 'completed' ? 'Marked as paid.' : 'Rejected. The money went back to the customer wallet.' };
+}
+
+// Checks every recent order that is waiting for payment. Called by the webhook and by a scheduler.
+async function sweepPayments() {
+  if (!monnifyOn()) return 0;
+  const waiting = await db('GET', 'orders', { status: 'in.(awaiting_payment,payment_reported)', pay_ref: 'neq.', created_at: 'gt.' + (Date.now() - 3 * 3600000), order: 'id.desc', limit: '30' });
+  let sent = 0;
+  for (const w of waiting) {
+    try { if (await checkPayment(w)) sent += 1; } catch (e) { console.error('Payment check failed:', e.message); }
+  }
+  const wallets = await db('GET', 'wallet_transactions', { status: 'eq.pending', order: 'id.desc', limit: '30' });
+  for (const w of wallets) { try { if (await checkWalletPayment(w)) sent += 1; } catch (e) { console.error('Wallet check failed:', e.message); } }
+  const payouts = await db('GET', 'wallet_transactions', { direction: 'eq.debit', status: 'eq.pending', reference: 'like.WD-*', order: 'id.asc', limit: '20' });
+  for (const w of payouts) {
+    try {
+      const info = parseInfo(w);
+      if (info.payRef) { if ((await checkWithdrawal(w)) !== 'pending') sent += 1; }
+      else if (payoutOn() && !info.error && Date.now() - Date.parse(w.created_at) > 60000) { if ((await sendPayout(w)) !== 'pending') sent += 1; } // never started (for example the server stopped)
+    } catch (e) { console.error('Withdrawal check failed:', e.message); }
+  }
+  const pending = await db('GET', 'orders', { status: 'eq.pending', order: 'id.desc', limit: '10' });
+  for (const p of pending) await checkStatus(p.id).catch((e) => console.error('Status check failed:', e.message));
+  sent += await settleReferrals().catch(() => 0);
+  return sent;
+}
+
+async function checkPaymentByRef(ref) {
+  if (/^WD-[a-f0-9]{16}(-\d+)?$/.test(ref)) {
+    const rows = await db('GET', 'wallet_transactions', { reference: 'eq.' + ref.slice(0, 19), limit: '1' });
+    return rows[0] ? checkWithdrawal(rows[0]) : '';
+  }
+  if (/^WF-[a-f0-9]{16}$/.test(ref)) {
+    const rows = await db('GET', 'wallet_transactions', { reference: 'eq.' + ref, limit: '1' });
+    return rows[0] ? checkWalletPayment(rows[0]) : '';
+  }
+  if (!/^SC-\d+-[a-f0-9]{8}$/.test(ref)) return '';
+  const o = await findOrder('pay_ref', ref);
+  return o ? checkPayment(o) : '';
+}
+
+/* ---------- Check a Telegram username before paying ---------- */
+
+const decodeHtml = (v) => String(v).replace(/<[^>]*>/g, '').replace(/&#x([0-9a-f]+);/gi, (m, h) => String.fromCodePoint(parseInt(h, 16)))
+  .replace(/&#(\d+);/g, (m, d) => String.fromCodePoint(Number(d))).replace(/&quot;/g, '"').replace(/&apos;/g, "'").replace(/&lt;/g, '<').replace(/&gt;/g, '>').replace(/&amp;/g, '&').trim();
+
+// The name shown on Telegram's public page for a username. Best effort: returns an empty name if it cannot be read.
+async function telegramName(username) {
+  try {
+    const res = await fetch('https://t.me/' + encodeURIComponent(username), {
+      headers: { 'User-Agent': 'Mozilla/5.0 (compatible; StarCash)', Accept: 'text/html' },
+      signal: AbortSignal.timeout(6000),
+    });
+    if (!res.ok) return { checked: false, name: '' };
+    const html = (await res.text()).slice(0, 300000);
+    let name = '';
+    const t = html.match(/<div class="tgme_page_title"[^>]*>\s*<span[^>]*>([\s\S]*?)<\/span>/i);
+    if (t) name = decodeHtml(t[1]);
+    if (!name) {
+      const m = html.match(/<meta property="og:title" content="([^"]*)"/i);
+      if (m && !/^Telegram: (Contact|Launch)/i.test(m[1])) name = decodeHtml(m[1]);
+    }
+    if (/^Telegram(: (Contact|Launch).*)?$/i.test(name) || name.replace(/^@/, '').toLowerCase() === username.toLowerCase()) name = ''; // Telegram's page for a username that does not exist
+    const extra = (html.match(/class="tgme_page_extra">([^<]*)</i) || [])[1] || '';
+    // The profile picture on Telegram's public page. Telegram's plain logo means the person has no public photo.
+    let photo = '';
+    const pm = html.match(/<img class="tgme_page_photo_image"[^>]*?\ssrc="([^"]+)"/i) || html.match(/<meta property="og:image" content="([^"]+)"/i);
+    if (pm) {
+      const u = decodeHtml(pm[1]);
+      if (/^https:\/\/[a-z0-9.-]+\/[^\s"'()<>]*$/i.test(u) && u.length < 500 && !/telegram\.org\/img\//i.test(u)) photo = u;
+    }
+    return { checked: true, name: text(name, 80), group: /subscribers|members/i.test(extra), photo };
+  } catch (e) {
+    return { checked: false, name: '' };
+  }
+}
+
+// STAR RIGHT's price answer may name the account owner. We do not know the field name, so likely ones are tried.
+function pickRecipientName(d, username) {
+  const clean = (v) => (typeof v === 'string' ? text(v, 80).trim() : '');
+  const same = (v) => v.replace(/^@/, '').toLowerCase() === username.slice(1).toLowerCase();
+  for (const k of ['recipient_name', 'display_name', 'full_name', 'telegram_name', 'user_name', 'account_name']) {
+    const v = clean(d[k]); if (v && !same(v)) return v;
+  }
+  for (const o of [d.recipient, d.user, d.account, d.telegram, d.target, d.customer]) {
+    if (!o || typeof o !== 'object') continue;
+    for (const k of ['name', 'full_name', 'display_name']) { const v = clean(o[k]); if (v && !same(v)) return v; }
+    const both = [clean(o.first_name), clean(o.last_name)].filter(Boolean).join(' ');
+    if (both && !same(both)) return both;
+  }
+  const r = clean(d.recipient);
+  return r && !same(r) ? r : '';
+}
+
+async function verifyUser(req, input) {
+  await limit(req, 'verify_user', 20, 600);
+  const username = cleanUsername(input.username);
+  const notFound = { verified: false, username, message: 'We could not find that Telegram username. Check the spelling and try again.' };
+  // Telegram's own page is the real source of the name, and asking it does not use up STAR RIGHT's request allowance.
+  const t = await telegramName(username.slice(1));
+  if (t.checked && !t.name) return notFound;
+  if (t.group) return { verified: false, username, message: username + ' is a channel or group. Enter a personal username.' };
+  let name = t.name;
+  if (!t.checked) { // Telegram could not be read right now: ask STAR RIGHT instead
+    const r = await sr('POST', '/stars/quote.php', { username, stars: 50 }, undefined, 15);
+    if (!r.error) name = pickRecipientName(r.data, username);
+    else if (r.http >= 400 && r.http < 500 && r.http !== 429 && !/wallet|balance|fund|insufficient|rate|too many|limit/i.test(r.error)) return notFound;
+    // any other problem (busy, down, low wallet): do not turn a customer away because of it
+  }
+  return { verified: true, username, name, photo: t.photo || '' };
+}
+
+async function createSell(shop, input) {
+  const username = cleanUsername(input.username);
+  const stars = Number(input.stars);
+  if (!Number.isInteger(stars) || stars < 50 || stars > 1000000) throw new UserError('Enter between 50 and 1,000,000 Stars.');
+  let bank = text(input.bankName, 60);
+  const number = text(input.accountNumber, 20);
+  let name = text(input.accountName, 100);
+  const bankCode = text(input.bankCode, 10);
+  if (bankCode) { // normal way: the bank comes from our list and the name from the bank, never from the browser
+    if (!/^\d{10}$/.test(number)) throw new UserError('The account number must be 10 digits.');
+    const known = (await listBanks()).banks.find((b) => b.code === bankCode);
+    if (!known) throw new UserError('Choose your bank from the list.');
+    bank = known.name;
+    name = await lookupAccount(bankCode, number);
+  }
+  if (!bank || !/^\d{10}$/.test(number) || !name) throw new UserError('Enter your bank name, 10-digit account number and account name.');
+  const fail = 'We cannot take this sell order right now. Please contact support.';
+
+  const q = await sr('POST', '/stars/sell/quote.php', { stars });
+  const { currency, min_payout: min } = q.data;
+  const valid = !q.error && currency === 'NGN' && isNumber(min);
+  const amount = valid ? priceFor(shop.pricing.sell, 'sell', kobo(min), stars) : 0;
+  if (!valid || amount <= 0 || amount > kobo(min)) {
+    console.error('Sell quote refused:', q.error || 'check currency, min_payout and your sell price');
+    throw new UserError(fail);
+  }
+  const key = 'shop-sell-' + random(12);
+  const o = await insertOrder({ type: 'sell', status: 'creating', username, stars, amount, bank_name: bank, account_number: number, account_name: name, idem_key: key, api_cost: kobo(min) });
+  const body = { stars, currency, min_payout: String(min) };
+  let r = await sr('POST', '/stars/sell/orders.php', body, key, 30);
+  if (r.http === 0 || r.http === 503) r = await sr('POST', '/stars/sell/orders.php', body, key, 30); // same key: safe retry
+  const apiId = orderIdOf(r.data);
+  if (r.error || !apiId) {
+    await updateOrder(o.id, { status: 'failed', note: r.error || 'No order number returned.' });
+    throw new UserError(fail);
+  }
+  // The screenshots do not name the destination field, so several likely names are tried.
+  const dest = {};
+  for (const f of ['destination', 'telegram_destination', 'destination_username', 'destination_url', 'destination_link', 'destination_id']) {
+    if (r.data[f]) dest[f] = r.data[f];
+  }
+  const found = Object.keys(dest).length > 0;
+  await updateOrder(o.id, {
+    status: 'awaiting_stars', api_order_id: apiId, destination: found ? JSON.stringify(dest) : '',
+    note: found ? '' : 'No destination found. Response: ' + JSON.stringify(r.data),
+  });
+  return o;
+}
+
+async function verifySell(o, input) {
+  const username = cleanUsername(input.username);
+  const transaction = text(input.transactionId, 300);
+  if (!transaction) throw new UserError('Enter the transaction ID.');
+  const stuck = o.status === 'verifying' && Date.now() - Number(o.updated_at) > 200000;
+  if (o.type !== 'sell' || !o.api_order_id || (!['awaiting_stars', 'failed'].includes(o.status) && !stuck)) return 'This order cannot be verified now.';
+  if (!(await updateOrder(o.id, { status: 'verifying' }, { status: o.status, updated_at: o.updated_at }))) return 'Verification is already running.';
+
+  const r = await sr('POST', '/stars/sell/verify.php', {
+    order_id: /^\d+$/.test(o.api_order_id) ? Number(o.api_order_id) : o.api_order_id,
+    telegram_username: username,
+    transaction_id: transaction,
+  }, '', 150);
+  const s = statusOf(r.data);
+  const done = 'Verified. Your payment will be sent to your bank account.';
+  if (r.http === 200 && s === 'completed') {
+    await updateOrder(o.id, { status: 'to_pay', username, note: '' }, { status: 'verifying' });
+    return done;
+  }
+  const next = r.http === 422 || s === 'failed' ? 'failed' : 'awaiting_stars';
+  await updateOrder(o.id, { status: next, note: r.error }, { status: 'verifying' });
+  await checkStatus(o.id); // in case it finished although the answer was lost
+  const now = await findOrder('id', o.id);
+  return now.status === 'to_pay' ? done : 'Not verified yet. Check the details and try again, or contact support.';
+}
+
+// What a customer is allowed to see.
+function publicView(o, shop) {
+  const view = { id: o.id, type: o.type, status: o.status, username: o.username, stars: o.stars, months: o.months, amount: naira(Number(o.amount)) };
+  if (o.type !== 'sell' && o.status === 'awaiting_payment') {
+    const info = o.pay_info ? JSON.parse(o.pay_info) : null;
+    if (info && info.expiresAt > Date.now()) view.payTo = { ...info, auto: true };
+    else if (info) view.expired = true;
+    else view.payTo = { bankName: shop.bankName, accountNumber: shop.accountNumber, accountName: shop.accountName };
+  }
+  if (o.type === 'sell' && o.api_order_id && ['awaiting_stars', 'failed', 'verifying'].includes(o.status)) {
+    view.canVerify = true;
+    view.destination = o.destination ? JSON.parse(o.destination) : null;
+  }
+  return view;
+}
+
+/* ---------- Support tickets ---------- */
+
+const TICKET_CATS = ['Order', 'Deposit', 'Withdrawal', 'Account', 'Other'];
+const ticketShape = (t) => ({ id: t.id, subject: t.subject, category: t.category, orderRef: t.order_ref, status: t.status, createdAt: Number(t.created_at), updatedAt: Number(t.updated_at) });
+async function ownedTicket(user, id) {
+  id = Number(id);
+  if (!Number.isInteger(id) || id < 1) throw new UserError('Ticket not found.', 404);
+  const t = (await db('GET', 'tickets', { id: 'eq.' + id, user_id: 'eq.' + user.id, limit: '1' }))[0];
+  if (!t) throw new UserError('Ticket not found.', 404);
+  return t;
+}
+async function ticketMessages(id) {
+  const rows = await db('GET', 'ticket_messages', { ticket_id: 'eq.' + id, order: 'id.asc', limit: '200' });
+  return rows.map((m) => ({ from: m.sender, body: m.body, at: Number(m.created_at) }));
+}
+async function ticketCreate(req, input) {
+  const user = await walletUser(input.token);
+  await limit(req, 'ticket', 5, 600);
+  const subject = text(input.subject, 80), body = text(input.message, 1000), orderRef = text(input.orderRef, 60);
+  const category = TICKET_CATS.includes(input.category) ? input.category : 'Other';
+  if (subject.length < 4) throw new UserError('Write a short subject (at least 4 characters).');
+  if (body.length < 10) throw new UserError('Please describe the problem (at least 10 characters).');
+  const open = await db('GET', 'tickets', { user_id: 'eq.' + user.id, status: 'neq.closed', select: 'id', limit: '20' });
+  if (open.length >= 5) throw new UserError('You already have 5 open tickets. Please wait for replies or close one.');
+  const now = Date.now();
+  const t = (await db('POST', 'tickets', {}, { user_id: user.id, subject, category, order_ref: orderRef, status: 'open', created_at: now, updated_at: now }))[0];
+  await db('POST', 'ticket_messages', {}, { ticket_id: t.id, sender: 'customer', body, created_at: now });
+  return { id: t.id, message: 'Ticket sent. Our reply will appear here.' };
+}
+async function ticketList(input) {
+  const user = await walletUser(input.token);
+  return { tickets: (await db('GET', 'tickets', { user_id: 'eq.' + user.id, order: 'updated_at.desc', limit: '30' })).map(ticketShape) };
+}
+async function ticketView(input) {
+  const t = await ownedTicket(await walletUser(input.token), input.id);
+  return { ticket: ticketShape(t), messages: await ticketMessages(t.id) };
+}
+async function ticketReply(req, input) {
+  const t = await ownedTicket(await walletUser(input.token), input.id), body = text(input.message, 1000);
+  if (t.status === 'closed') throw new UserError('This ticket is closed. Please open a new one.');
+  if (body.length < 2) throw new UserError('Write your message first.');
+  await limit(req, 'ticket_reply', 20, 600);
+  const now = Date.now();
+  await db('POST', 'ticket_messages', {}, { ticket_id: t.id, sender: 'customer', body, created_at: now });
+  await db('PATCH', 'tickets', { id: 'eq.' + t.id }, { status: 'open', updated_at: now });
+  return { message: 'Message sent.' };
+}
+async function ticketClose(input) {
+  const t = await ownedTicket(await walletUser(input.token), input.id);
+  await db('PATCH', 'tickets', { id: 'eq.' + t.id }, { status: 'closed', updated_at: Date.now() });
+  return { message: 'Ticket closed.' };
+}
+async function adminTickets(input) {
+  const q = { order: 'updated_at.desc', limit: '200' };
+  if (['open', 'answered', 'closed'].includes(input.status)) q.status = 'eq.' + input.status;
+  const [rows, profiles] = await Promise.all([db('GET', 'tickets', q), dbAll('profiles', { select: 'id,name,email', order: 'created_at.desc' }, 5000)]);
+  const who = Object.fromEntries(profiles.map((p) => [p.id, (p.name || 'Customer') + (p.email ? ' · ' + p.email : '')]));
+  return { tickets: rows.map((t) => ({ ...ticketShape(t), customer: who[t.user_id] || t.user_id })) };
+}
+async function adminTicketView(input) {
+  const id = Number(input.id), t = (await db('GET', 'tickets', { id: 'eq.' + id, limit: '1' }))[0];
+  if (!Number.isInteger(id) || !t) throw new UserError('Ticket not found.', 404);
+  const p = (await db('GET', 'profiles', { id: 'eq.' + t.user_id, select: 'name,email', limit: '1' }).catch(() => []))[0] || {};
+  return { ticket: { ...ticketShape(t), customer: (p.name || 'Customer') + (p.email ? ' · ' + p.email : '') }, messages: await ticketMessages(t.id) };
+}
+async function adminTicketAct(req, input) {
+  const id = Number(input.id), t = (await db('GET', 'tickets', { id: 'eq.' + id, limit: '1' }))[0];
+  if (!Number.isInteger(id) || !t) throw new UserError('Ticket not found.', 404);
+  const now = Date.now();
+  if (input.act === 'close') {
+    await db('PATCH', 'tickets', { id: 'eq.' + id }, { status: 'closed', updated_at: now });
+    await audit(req, 'ticket_close', '#' + id);
+    return { message: 'Ticket closed.' };
+  }
+  const body = text(input.message, 1000);
+  if (body.length < 2) throw new UserError('Write your reply first.');
+  if (t.status === 'closed') throw new UserError('This ticket is closed.');
+  await db('POST', 'ticket_messages', {}, { ticket_id: id, sender: 'admin', body, created_at: now });
+  await db('PATCH', 'tickets', { id: 'eq.' + id }, { status: 'answered', updated_at: now });
+  await audit(req, 'ticket_reply', '#' + id);
+  return { message: 'Reply sent.' };
+}
+
+/* ---------- Referrals: the inviter earns when the friend's first qualifying order finishes ---------- */
+
+// Remembers who invited this customer (once). Safe to call many times.
+async function noteReferral(user) {
+  const code = user.ref;
+  if (!/^[A-Za-z0-9]{6,12}$/.test(code || '') || !(await loadShop()).referral.enabled) return;
+  if ((await db('GET', 'referrals', { friend_id: 'eq.' + user.id, select: 'id', limit: '1' })).length) return;
+  const inviter = (await db('GET', 'profiles', { ref_code: 'eq.' + code.toUpperCase(), select: 'id', limit: '1' }))[0];
+  if (!inviter || inviter.id === user.id) return;
+  await db('POST', 'referrals', {}, { referrer_id: inviter.id, friend_id: user.id, status: 'pending', created_at: Date.now() }).catch(() => null); // friend_id is unique
+}
+
+async function myReferral(input) {
+  const user = await walletUser(input.token), cfg = (await loadShop()).referral;
+  if (!cfg.enabled) return { enabled: false };
+  await noteReferral(user).catch((e) => console.error('Referral note failed:', e.message));
+  const read = async () => ((await db('GET', 'profiles', { id: 'eq.' + user.id, select: 'ref_code', limit: '1' }))[0] || {}).ref_code;
+  let code = await read();
+  for (let i = 0; i < 5 && !code; i++) {
+    const done = await db('PATCH', 'profiles', { id: 'eq.' + user.id, ref_code: 'is.null' }, { ref_code: random(4).toUpperCase() }).catch(() => []);
+    code = done.length ? done[0].ref_code : await read();
+  }
+  if (!code) throw new UserError('Could not make your invite link. Try again.', 503);
+  const mine = await db('GET', 'referrals', { referrer_id: 'eq.' + user.id, select: 'status,reward', limit: '1000' });
+  return { enabled: true, code, reward: cfg.reward, joined: mine.length, earned: mine.filter((r) => r.status === 'paid').reduce((n, r) => n + Number(r.reward) / 100, 0) };
+}
+
+// Pays inviters. A reward is claimed first (only one caller can win), then credited, so nobody is paid twice.
+async function settleReferrals() {
+  const cfg = (await loadShop()).referral;
+  if (!cfg.enabled) return 0;
+  const pending = await db('GET', 'referrals', { status: 'eq.pending', order: 'id.asc', limit: '50' }).catch(() => []);
+  let paid = 0;
+  for (const r of pending) {
+    try {
+      const orders = await db('GET', 'orders', { user_id: 'eq.' + r.friend_id, status: 'in.(completed,to_pay,paid)', order: 'id.asc', limit: '20' });
+      const hit = orders.find((o) => Number(o.api_cost) && (o.type === 'sell' ? o.api_cost - o.amount : o.amount - o.api_cost) >= kobo(cfg.minMargin));
+      if (!hit) continue;
+      const recent = await db('GET', 'referrals', { referrer_id: 'eq.' + r.referrer_id, status: 'eq.paid', paid_at: 'gt.' + (Date.now() - 30 * 86400000), select: 'id' });
+      if (recent.length >= cfg.monthlyCap) continue;
+      const claimed = await db('PATCH', 'referrals', { id: 'eq.' + r.id, status: 'eq.pending' }, { status: 'paid', paid_at: Date.now(), order_id: hit.id, reward: kobo(cfg.reward) });
+      if (claimed.length !== 1) continue;
+      try {
+        await db('POST', 'wallet_transactions', {}, { user_id: r.referrer_id, direction: 'credit', amount: kobo(cfg.reward), title: 'Referral reward', status: 'completed', reference: 'REF-' + random(8), pay_info: JSON.stringify({ referral: true, order: hit.id }) });
+        paid++;
+      } catch (e) {
+        await db('PATCH', 'referrals', { id: 'eq.' + r.id }, { status: 'pending', paid_at: 0, order_id: 0, reward: 0 });
+        throw e;
+      }
+    } catch (e) { console.error('Referral not paid:', e.message); }
+  }
+  return paid;
+}
+
+async function adminReferrals() {
+  const [rows, profiles] = await Promise.all([db('GET', 'referrals', { order: 'id.desc', limit: '300' }), dbAll('profiles', { select: 'id,name,email', order: 'created_at.desc' }, 5000)]);
+  const who = Object.fromEntries(profiles.map((p) => [p.id, (p.name || 'Customer') + (p.email ? ' · ' + p.email : '')]));
+  return { referrals: rows.map((r) => ({ id: r.id, referrer: who[r.referrer_id] || r.referrer_id, friend: who[r.friend_id] || r.friend_id, status: r.status, reward: naira(Number(r.reward)), createdAt: Number(r.created_at), paidAt: Number(r.paid_at) || 0, orderId: r.order_id || '' })),
+    totals: { paid: rows.filter((r) => r.status === 'paid').length, pending: rows.filter((r) => r.status === 'pending').length, rewardKobo: rows.filter((r) => r.status === 'paid').reduce((n, r) => n + Number(r.reward), 0) } };
+}
+
+/* ---------- Admin: paging, audit log, profit analytics, wallet adjustments ---------- */
+
+// Supabase returns at most 1000 rows per request, so read in pages.
+async function dbAll(table, query, max = 10000) {
+  const out = [];
+  for (let off = 0; off < max; off += 1000) {
+    const rows = await db('GET', table, { ...query, limit: '1000', offset: String(off) });
+    out.push(...rows);
+    if (rows.length < 1000) break;
+  }
+  return out;
+}
+
+async function audit(req, action, target = '', detail = '') {
+  try {
+    const ip = String(req.headers['x-real-ip'] || req.headers['x-forwarded-for'] || '').split(',')[0].trim();
+    await db('POST', 'admin_audit', {}, { at: Date.now(), action, target: String(target).slice(0, 80), detail: String(detail).slice(0, 300), ip });
+  } catch (e) { console.error('Audit failed (did you run the new schema.sql?):', e.message); }
+}
+
+const DAY = 86400000, WAT = 3600000; // Nigeria is UTC+1 all year
+const dayKey = (ms) => new Date(ms + WAT).toISOString().slice(0, 10);
+const CATS = ['buy', 'sell', 'premium', 'deposit', 'withdraw', 'referral'];
+
+// Monnify's charge on money coming in, from the rates saved on the admin page.
+function monnifyIn(shop, paidKobo) {
+  const m = shop.monnify || {};
+  let c = paidKobo * (Number(m.depositPercent) || 0) / 100;
+  if (Number(m.depositCap) > 0) c = Math.min(c, kobo(m.depositCap));
+  return Math.round(c + kobo(Number(m.depositFlat) || 0));
+}
+
+// Profit is only counted on finished work: income = your margin or fee, cost = Monnify charges.
+async function adminAnalytics() {
+  const shop = await loadShop(), now = Date.now(), since = now - 400 * DAY;
+  const [orders, wallet, profiles] = await Promise.all([
+    dbAll('orders', { select: 'id,type,status,amount,api_cost,pay_ref,created_at', created_at: 'gte.' + since, order: 'id.asc' }),
+    dbAll('wallet_transactions', { select: 'id,user_id,direction,amount,status,reference,pay_info,created_at', created_at: 'gte.' + new Date(since).toISOString(), order: 'id.asc' }),
+    dbAll('profiles', { select: 'id,created_at', order: 'created_at.asc' }, 20000),
+  ]);
+  const events = [];
+  for (const o of orders) {
+    const sell = o.type === 'sell', cat = sell ? 'sell' : o.type === 'premium' ? 'premium' : 'buy';
+    if (!Number(o.api_cost) || !(sell ? ['to_pay', 'paid'] : ['completed']).includes(o.status)) continue;
+    const amount = Number(o.amount), cost = Number(o.api_cost);
+    events.push({ t: Number(o.created_at), cat, vol: amount, rev: sell ? cost - amount : amount - cost, cost: !sell && o.pay_ref ? monnifyIn(shop, amount) : 0 });
+  }
+  const active7 = new Set(), active30 = new Set();
+  for (const w of wallet) {
+    const t = Date.parse(w.created_at);
+    if (/^REF-/.test(w.reference || '') && w.status === 'completed' && w.direction === 'credit') events.push({ t, cat: 'referral', vol: Number(w.amount), rev: 0, cost: Number(w.amount) });
+    if (/^(ADJ|REF)-/.test(w.reference || '')) continue;
+    if (t > now - 7 * DAY) active7.add(w.user_id);
+    if (t > now - 30 * DAY) active30.add(w.user_id);
+    if (w.status !== 'completed') continue;
+    const info = parseInfo(w), fee = kobo(info.fee || 0), amount = Number(w.amount);
+    if (w.direction === 'credit' && /^(WF|RA)-/.test(w.reference || '')) events.push({ t, cat: 'deposit', vol: amount, rev: fee, cost: monnifyIn(shop, amount + fee) });
+    if (w.direction === 'debit' && /^VA-/.test(w.reference || '')) events.push({ t, cat: 'deposit', vol: 0, rev: amount, cost: 0 });
+    if (w.direction === 'debit' && /^WD-/.test(w.reference || '')) events.push({ t, cat: 'withdraw', vol: amount, rev: fee, cost: kobo((shop.monnify || {}).payoutFlat || 0) });
+  }
+  const today = dayKey(now), dow = (new Date(now + WAT).getUTCDay() + 6) % 7;
+  const bounds = { today: [today, today], yesterday: [dayKey(now - DAY), dayKey(now - DAY)], week: [dayKey(now - dow * DAY), today], month: [today.slice(0, 8) + '01', today], all: ['0000', '9999'] };
+  const empty = () => Object.fromEntries(CATS.map((c) => [c, { n: 0, vol: 0, rev: 0, cost: 0 }]));
+  const periods = Object.fromEntries(Object.keys(bounds).map((p) => [p, empty()]));
+  const dailyMap = {}, monthlyMap = {};
+  for (const e of events) {
+    const k = dayKey(e.t);
+    for (const [p, [a, b]] of Object.entries(bounds)) if (k >= a && k <= b) { const x = periods[p][e.cat]; x.n++; x.vol += e.vol; x.rev += e.rev; x.cost += e.cost; }
+    const d = dailyMap[k] ||= Object.fromEntries(CATS.map((c) => [c, 0]));
+    d[e.cat] += e.rev - e.cost;
+    monthlyMap[k.slice(0, 7)] = (monthlyMap[k.slice(0, 7)] || 0) + e.rev - e.cost;
+  }
+  const daily = [];
+  for (let i = 29; i >= 0; i--) { const date = dayKey(now - i * DAY), d = dailyMap[date] || Object.fromEntries(CATS.map((c) => [c, 0])); daily.push({ date, ...d, total: CATS.reduce((n, c) => n + d[c], 0) }); }
+  const monthly = Object.keys(monthlyMap).sort().slice(-6).map((m) => ({ month: m, total: monthlyMap[m] }));
+  const m = shop.monnify || {};
+  const openTickets = (await db('GET', 'tickets', { status: 'eq.open', select: 'id', limit: '1000' }).catch(() => [])).length;
+  const o30 = orders.filter((o) => Number(o.created_at) > now - 30 * DAY);
+  return { periods, daily, monthly, monnifyConfigured: Boolean(Number(m.depositPercent) || Number(m.depositFlat) || Number(m.payoutFlat)),
+    counts: { customers: profiles.length, new7: profiles.filter((p) => Date.parse(p.created_at) > now - 7 * DAY).length, active7: active7.size, active30: active30.size,
+      pendingOrders: orders.filter((o) => ['awaiting_payment', 'payment_reported', 'sending', 'pending'].includes(o.status)).length,
+      reviewOrders: orders.filter((o) => ['review', 'rejected'].includes(o.status)).length,
+      failedOrders30: o30.filter((o) => ['failed', 'rejected'].includes(o.status)).length,
+      toPayCount: orders.filter((o) => o.status === 'to_pay').length, toPayKobo: orders.filter((o) => o.status === 'to_pay').reduce((n, o) => n + Number(o.amount), 0),
+      openTickets,
+      pendingWithdrawals: wallet.filter((w) => w.direction === 'debit' && w.status === 'pending').length,
+      reviewDeposits: wallet.filter((w) => w.direction === 'credit' && w.status === 'review').length,
+      failedWallet30: wallet.filter((w) => w.status === 'failed' && Date.parse(w.created_at) > now - 30 * DAY).length } };
+}
+
+// Manual wallet change. Always needs a reason and leaves an audit entry. Not counted as a deposit or withdrawal.
+async function adminAdjust(req, input) {
+  const uid = text(input.userId, 40), dir = input.direction, amt = Number(input.amount), reason = text(input.reason, 120);
+  if (!/^[0-9a-f-]{36}$/i.test(uid)) throw new UserError('Choose a customer first.');
+  if (!['credit', 'debit'].includes(dir)) throw new UserError('Choose add or remove.');
+  if (!Number.isInteger(amt) || amt < 1 || amt > 100000) throw new UserError('Enter a whole amount from ₦1 to ₦100,000.');
+  if (reason.length < 8) throw new UserError('Write a clear reason (at least 8 characters).');
+  if (input.confirm !== true) throw new UserError('Tick the confirmation box first.');
+  await limit(req, 'adjust', 10, 3600);
+  if (!(await db('GET', 'profiles', { id: 'eq.' + uid, select: 'id', limit: '1' })).length) throw new UserError('Customer not found.', 404);
+  if (dir === 'debit') {
+    const b = await db('GET', 'wallet_balances', { user_id: 'eq.' + uid, select: 'balance', limit: '1' });
+    if (Number((b[0] || {}).balance || 0) < amt * 100) throw new UserError('The wallet balance is lower than this amount.');
+  }
+  const reference = 'ADJ-' + random(8);
+  await db('POST', 'wallet_transactions', {}, { user_id: uid, direction: dir, amount: amt * 100, title: 'Admin adjustment', status: 'completed', reference, pay_info: JSON.stringify({ adjustment: true, reason }) });
+  await audit(req, 'wallet_adjust', uid, dir + ' ₦' + amt + ' ' + reference + ': ' + reason);
+  return { message: 'Wallet ' + (dir === 'credit' ? 'credited' : 'debited') + ' ₦' + amt + '. Reference ' + reference + '.' };
+}
+
+/* ---------- Admin ---------- */
+
+function sameText(a, b) {
+  const h = (v) => crypto.createHash('sha256').update(String(v)).digest();
+  return crypto.timingSafeEqual(h(a), h(b));
+}
+
+const sign = (expires) => crypto.createHmac('sha256', env('ADMIN_PASSWORD') + '|' + env('SUPABASE_SECRET_KEY')).update(String(expires)).digest('hex');
+
+function requireAdmin(req) {
+  const match = /(?:^|;\s*)sc_admin=(\d+)\.([a-f0-9]{64})/.exec(req.headers.cookie || '');
+  if (env('ADMIN_PASSWORD').length < 10 || !match || Number(match[1]) < Date.now() || !sameText(match[2], sign(match[1]))) {
+    throw new UserError('Please sign in.', 401);
+  }
+}
+
+function setCookie(res, value, seconds) {
+  res.setHeader('Set-Cookie', `sc_admin=${value}; HttpOnly; Secure; SameSite=Strict; Path=/api; Max-Age=${seconds}`);
+}
+
+async function adminAction(input) {
+  const id = Number(input.id);
+  if (!Number.isInteger(id) || id < 1) throw new UserError('Order not found.');
+  const confirmed = input.confirm === true;
+  if (input.act === 'check') return checkStatus(id);
+  if (!confirmed) return 'Tick the confirmation box first.';
+  if (input.act === 'send') return sendBuy(id);
+  if (input.act === 'reset') return resetBuy(id);
+  if (input.act === 'paid') {
+    return (await updateOrder(id, { status: 'paid' }, { status: 'to_pay' })) ? 'Marked as paid.' : 'Only verified sales can be marked paid.';
+  }
+  if (input.act === 'cancel') {
+    const o = await findOrder('id', id);
+    const ok = o && ['awaiting_payment', 'payment_reported'].includes(o.status) && !o.api_payload
+      && (await updateOrder(id, { status: 'cancelled' }, { status: o.status, updated_at: o.updated_at }));
+    return ok ? 'Cancelled.' : 'Only unsent orders can be cancelled.';
+  }
+  throw new UserError('Unknown action.');
+}
+
+/* ---------- Requests ---------- */
+
+async function handle(req, res, input) {
+  const action = input.action;
+  if (!env('SUPABASE_URL') || !env('SUPABASE_SECRET_KEY')) throw new UserError('Setup needed: the database settings are missing in Vercel.', 503);
+  if (action === 'config') return publicConfig();
+  if (action === 'telegram_login') return telegramLogin(req, input);
+
+  if (action === 'fund') return fundWallet(req, input);
+  if (action === 'personal_account') return personalAccount(input);
+  if (action === 'personal_account_create') return createPersonalAccount(req, input);
+  if (action === 'wallet_refresh') return walletRefresh(input);
+  if (action === 'wallet_cancel') return cancelDeposit(req, input);
+  if (action === 'withdraw') return withdrawWallet(req, input);
+  if (action === 'banks') return listBanks();
+  if (action === 'beneficiaries') return listBeneficiaries(input);
+  if (action === 'beneficiary_delete') return deleteBeneficiary(req, input);
+  if (action === 'my_updates') return myUpdates(req, input);
+  if (action === 'resolve') return resolveAccount(req, input);
+  if (action === 'verify_user') return verifyUser(req, input);
+
+  if (action === 'create') {
+    const shop = await loadShop();
+    if (!ready(shop)) throw new UserError('The shop is not open yet.', 503);
+    await limit(req, 'order', 5, 600);
+    let order;
+    if (input.kind === 'sell') order = await createSell(shop, input);
+    else if (input.kind === 'stars' || input.kind === 'premium') { order = await createBuy(shop, input.kind, input); await attachPayment(order); }
+    else throw new UserError('Unknown order type.');
+    const user = input.authToken ? await walletUser(input.authToken).catch(() => null) : null; // guests can still order
+    if (user) {
+      await updateOrder(order.id, { user_id: user.id }).catch((e) => console.error('Order not linked:', e.message));
+      await noteReferral(user).catch((e) => console.error('Referral note failed:', e.message));
+    }
+    return { token: order.token };
+  }
+
+  if (['order', 'paid', 'refresh', 'verify'].includes(action)) {
+    const token = text(input.token, 40);
+    const o = /^[a-f0-9]{32}$/.test(token) ? await findOrder('token', token) : null;
+    if (!o) throw new UserError('Order not found.', 404);
+    let message = '';
+    if (o.pay_ref && ['order', 'refresh', 'paid'].includes(action)) await checkPayment(o).catch((e) => console.error('Payment check failed:', e.message));
+    if (action === 'order' && o.type !== 'sell' && o.status === 'pending' && o.api_order_id) {
+      await checkStatus(o.id).catch((e) => console.error('Status check failed:', e.message));
+    }
+    if (action !== 'order') {
+      await limit(req, 'order_action', 10, 60);
+      if (action === 'paid' && o.type !== 'sell' && o.pay_ref) {
+        message = 'We are checking for your payment. This page updates by itself.';
+      } else if (action === 'paid' && o.type !== 'sell') {
+        await updateOrder(o.id, { status: 'payment_reported' }, { status: 'awaiting_payment' });
+        message = 'Thank you. We will confirm your payment, then send your order.';
+      } else if (action === 'refresh') {
+        if (['pending', 'review', 'awaiting_stars', 'verifying', 'failed'].includes(o.status) && o.api_order_id) await checkStatus(o.id);
+      } else if (action === 'verify') {
+        message = await verifySell(o, input);
+      }
+    }
+    return { message, order: publicView(await findOrder('id', o.id), await loadShop()) };
+  }
+
+  if (action === 'login') {
+    if (env('ADMIN_PASSWORD').length < 10) throw new UserError('Set ADMIN_PASSWORD (at least 10 characters) in Vercel.');
+    await limit(req, 'login', 5, 900);
+    if (!sameText(text(input.password, 200), env('ADMIN_PASSWORD'))) { await audit(req, 'login_failed'); throw new UserError('Wrong password.', 401); }
+    const expires = Date.now() + 12 * 3600 * 1000;
+    setCookie(res, expires + '.' + sign(expires), 12 * 3600);
+    await audit(req, 'login');
+    return { message: 'Signed in.' };
+  }
+  if (action === 'logout') {
+    setCookie(res, '', 0);
+    return { message: 'Signed out.' };
+  }
+  if (action === 'admin_overview') { requireAdmin(req); return adminAnalytics(); }
+  if (action === 'admin_customers') {
+    requireAdmin(req);
+    const [profiles, txs, bals] = await Promise.all([
+      dbAll('profiles', { select: 'id,name,email,created_at', order: 'created_at.desc' }, 5000),
+      dbAll('wallet_transactions', { select: 'user_id,direction,amount,status,reference,created_at', order: 'id.asc' }, 20000),
+      dbAll('wallet_balances', { select: 'user_id,balance' }, 5000).catch(() => []),
+    ]);
+    const sums = {}, bal = Object.fromEntries(bals.map((b) => [b.user_id, Number(b.balance || 0)]));
+    for (const t of txs) {
+      if (/^(ADJ|REF)-/.test(t.reference || '')) continue;
+      const x = sums[t.user_id] ||= { deposits: 0, withdrawals: 0, transactions: 0, last: 0 };
+      x.transactions++; x.last = Math.max(x.last, Date.parse(t.created_at) || 0);
+      if (t.status === 'completed' && t.direction === 'credit') x.deposits += Number(t.amount || 0);
+      if (t.status === 'completed' && t.direction === 'debit') x.withdrawals += Number(t.amount || 0);
+    }
+    return { customers: profiles.map((p) => ({ id: p.id, name: p.name || 'Customer', email: p.email || '', createdAt: p.created_at || '', balance: bal[p.id] || 0, ...(sums[p.id] || { deposits: 0, withdrawals: 0, transactions: 0, last: 0 }) })) };
+  }
+  if (action === 'admin_transactions') {
+    requireAdmin(req);
+    const rows = await db('GET', 'wallet_transactions', { select: 'id,user_id,direction,amount,title,status,created_at,reference,pay_info', order: 'id.desc', limit: '500' }).catch(() => []);
+    return { transactions: rows.map((t) => { const i = parseInfo(t); return { id: t.id, userId: t.user_id, direction: t.direction, amount: naira(Number(t.amount)), amountKobo: Number(t.amount), fee: i.fee ? naira(Number(i.fee) * 100) : '', title: t.title || '', status: t.status, createdAt: t.created_at, reference: t.reference || '', adjustment: /^(ADJ|REF)-/.test(t.reference || '') }; }) };
+  }
+  if (action === 'admin_referrals') { requireAdmin(req); return adminReferrals(); }
+  if (action === 'admin_referral_revoke') {
+    requireAdmin(req);
+    const id = Number(input.id);
+    if (!Number.isInteger(id) || id < 1 || input.confirm !== true) throw new UserError('Tick the confirmation box first.');
+    const done = await db('PATCH', 'referrals', { id: 'eq.' + id, status: 'eq.pending' }, { status: 'revoked' });
+    await audit(req, 'referral_revoke', '#' + id, done.length ? 'revoked' : 'not pending');
+    return { message: done.length ? 'Referral revoked. No reward will be paid.' : 'Only waiting referrals can be revoked. For a paid one, use a wallet adjustment.' };
+  }
+  if (action === 'my_referral') return myReferral(input);
+  if (action === 'ticket_create') return ticketCreate(req, input);
+  if (action === 'ticket_list') return ticketList(input);
+  if (action === 'ticket_view') return ticketView(input);
+  if (action === 'ticket_reply') return ticketReply(req, input);
+  if (action === 'ticket_close') return ticketClose(input);
+  if (action === 'admin_tickets') { requireAdmin(req); return adminTickets(input); }
+  if (action === 'admin_ticket_view') { requireAdmin(req); return adminTicketView(input); }
+  if (action === 'admin_ticket_act') { requireAdmin(req); return adminTicketAct(req, input); }
+  if (action === 'admin_adjust') { requireAdmin(req); return adminAdjust(req, input); }
+  if (action === 'admin_audit') { requireAdmin(req); return { entries: await db('GET', 'admin_audit', { order: 'id.desc', limit: '200' }).catch(() => []) }; }
+  if (action === 'admin_withdrawals') { requireAdmin(req); return adminWithdrawals(); }
+  if (action === 'admin_withdraw_act') { requireAdmin(req); const r = await adminWithdrawAct(input); await audit(req, 'withdrawal_' + text(input.act, 10), '#' + Number(input.id), r.message); return r; }
+  if (action === 'admin_list') {
+    requireAdmin(req);
+    await settleReferrals().catch(() => 0);
+    if (monnifyOn()) {
+      const waiting = await db('GET', 'orders', { status: 'in.(awaiting_payment,payment_reported)', pay_ref: 'neq.', created_at: 'gt.' + (Date.now() - 3 * 3600000), order: 'id.desc', limit: '5' });
+      for (const w of waiting) await checkPayment(w).catch((e) => console.error('Payment check failed:', e.message));
+    }
+    const attention = await db('GET', 'orders', { status: 'in.(payment_reported,to_pay,review,rejected,pending,sending)', order: 'id.desc', limit: '100' });
+    const latest = await db('GET', 'orders', { order: 'id.desc', limit: '100' });
+    const seen = new Set(attention.map((o) => o.id));
+    return { orders: attention.concat(latest.filter((o) => !seen.has(o.id))).map(({ token, idem_key, api_payload, ...o }) => ({
+      ...o,
+      amount: naira(Number(o.amount)),
+      profit: Number(o.api_cost) ? naira(o.type === 'sell' ? o.api_cost - o.amount : o.amount - o.api_cost) : '',
+    })) };
+  }
+  if (action === 'admin_settings') {
+    requireAdmin(req);
+    return { settings: await loadShop(), costs: await readRow('costs') };
+  }
+  if (action === 'admin_save') {
+    requireAdmin(req);
+    const saved = await saveSettings(input.settings || {});
+    await audit(req, 'settings_saved');
+    return { settings: saved, costs: await readRow('costs'), message: 'Saved.' };
+  }
+  if (action === 'admin_prices') {
+    requireAdmin(req);
+    await limit(req, 'prices', 6, 60);
+    const { costs, errors } = await fetchCosts(await loadShop());
+    return { costs, errors };
+  }
+  if (action === 'admin_test') {
+    requireAdmin(req);
+    return { result: await sr('POST', '/stars/quote.php', { username: cleanUsername(input.username), stars: 50 }) };
+  }
+  if (action === 'admin_act') {
+    requireAdmin(req);
+    const message = await adminAction(input);
+    await audit(req, 'order_' + text(input.act, 10), '#' + Number(input.id), message);
+    return { message };
+  }
+  throw new UserError('Unknown request.', 404);
+}
+
+async function shop(req, res) {
+  const send = (code, body) => {
+    res.statusCode = code;
+    res.setHeader('Content-Type', 'application/json; charset=utf-8');
+    res.setHeader('Cache-Control', 'no-store');
+    res.end(JSON.stringify(body));
+  };
+  try {
+    // JSON-only POST stops other websites from submitting forms here.
+    if (req.method !== 'POST' || !String(req.headers['content-type'] || '').startsWith('application/json')) {
+      return send(405, { error: 'Not allowed.' });
+    }
+    const input = req.body && typeof req.body === 'object' ? req.body : {};
+    send(200, await handle(req, res, input));
+  } catch (e) {
+    if (e instanceof UserError) return send(e.code, { error: e.message });
+    console.error(e);
+    send(500, { error: 'Something went wrong. Please try again or contact support.' });
+  }
+}
+
+module.exports = shop;
+module.exports.checkPaymentByRef = checkPaymentByRef;
+module.exports.monnifyOn = monnifyOn;
+module.exports.sweepPayments = sweepPayments;
+module.exports.creditPersonalDeposit = creditPersonalDeposit;
