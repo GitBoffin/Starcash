@@ -12,6 +12,9 @@
     "api/paystack.js": {
       "maxDuration": 120,
       "memory": 1024
+    },
+    "api/tgbot.js": {
+      "maxDuration": 60
     }
   },
   "headers": [
