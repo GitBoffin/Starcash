@@ -35,7 +35,7 @@ async function busy(button, work) {
 async function shopConfig() {
   const c = await api('config');
   document.querySelectorAll('[data-site]').forEach((n) => { n.textContent = c.siteName; });
-  const support = String(c.supportTelegram || '').replace(/^@/, '');
+  const support = String(c.supportTelegram || '').replace(/^@/, '') || 'razaphiel';
   const link = document.getElementById('support');
   if (support && link) { link.href = 'https://t.me/' + encodeURIComponent(support); link.hidden = false; }
   return c;
