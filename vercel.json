@@ -14,7 +14,7 @@
       "memory": 1024
     },
     "api/tgbot.js": {
-      "maxDuration": 60
+      "maxDuration": 200
     }
   },
   "headers": [
