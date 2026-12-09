@@ -60,7 +60,7 @@
   ],
   "rewrites": [
     {
-      "source": "/(home|orders|rewards|account|fund|withdraw|notifications|buy|sell|premium|gift|support)",
+      "source": "/(home|orders|rewards|account|fund|withdraw|notifications|wallet|buy|sell|premium|gift|support)",
       "destination": "/index.html"
     }
   ]
