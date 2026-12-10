@@ -1,6 +1,6 @@
 // SellMyStar service worker. Keeps the app shell fast and shows a friendly page when offline.
 // It never touches /api (money and account data always come live from the server).
-const VERSION = 'sms-v3';
+const VERSION = 'sms-v4';
 const SHELL = ['/offline.html', '/style.css', '/app.js', '/icons/icon-192.png', '/icons/icon-512.png', '/icons/favicon.png'];
 
 self.addEventListener('install', (e) => {
@@ -15,13 +15,22 @@ self.addEventListener('activate', (e) => {
 self.addEventListener('fetch', (e) => {
   const req = e.request, url = new URL(req.url);
   if (req.method !== 'GET' || url.origin !== location.origin || url.pathname.startsWith('/api/')) return;
-  // Pages: always try the network first so users see the newest version; fall back to the offline page.
+  // Pages: the newest version from the network, but if it takes more than 3 seconds open the saved copy so the app never feels stuck.
   if (req.mode === 'navigate') {
-    e.respondWith(fetch(req).catch(() => caches.match('/offline.html')));
+    e.respondWith((async () => {
+      const c = await caches.open(VERSION);
+      try {
+        const r = await Promise.race([fetch(req), new Promise((_, no) => setTimeout(() => no(new Error('slow')), 3000))]);
+        if (r && r.ok && !r.redirected) c.put(req, r.clone());
+        return r;
+      } catch (err) {
+        return (await c.match(req)) || (await c.match('/')) || (await caches.match('/offline.html')) || Response.error();
+      }
+    })());
     return;
   }
   // Files (css, js, icons): show the saved copy fast, refresh it in the background.
-  if (/\.(css|js|png|webmanifest)$/.test(url.pathname)) {
+  if (/\.(css|js|png|webp|jpg|svg|webmanifest)$/.test(url.pathname)) {
     e.respondWith(caches.open(VERSION).then(async (c) => {
       const hit = await c.match(req);
       const net = fetch(req).then((r) => { if (r.ok) c.put(req, r.clone()); return r; }).catch(() => hit);
