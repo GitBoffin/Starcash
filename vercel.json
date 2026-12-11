@@ -65,9 +65,42 @@
           "value": "public, max-age=86400, stale-while-revalidate=604800"
         }
       ]
+    },
+    {
+      "source": "/(robots\\.txt|sitemap\\.xml)",
+      "headers": [
+        {
+          "key": "Cache-Control",
+          "value": "public, max-age=3600"
+        }
+      ]
     }
   ],
   "rewrites": [
+    {
+      "source": "/sell-telegram-stars-nigeria",
+      "destination": "/sell-telegram-stars-nigeria.html"
+    },
+    {
+      "source": "/buy-telegram-stars-nigeria",
+      "destination": "/buy-telegram-stars-nigeria.html"
+    },
+    {
+      "source": "/privacy",
+      "destination": "/privacy.html"
+    },
+    {
+      "source": "/terms",
+      "destination": "/terms.html"
+    },
+    {
+      "source": "/contact",
+      "destination": "/contact.html"
+    },
+    {
+      "source": "/about",
+      "destination": "/about.html"
+    },
     {
       "source": "/(home|orders|rewards|account|fund|withdraw|notifications|wallet|buy|sell|premium|gift|support)",
       "destination": "/index.html"
