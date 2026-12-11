@@ -1,6 +1,6 @@
 // SellMyStar service worker. Keeps the app shell fast and shows a friendly page when offline.
 // It never touches /api (money and account data always come live from the server).
-const VERSION = 'sms-v4';
+const VERSION = 'sms-v5';
 const SHELL = ['/offline.html', '/style.css', '/app.js', '/icons/icon-192.png', '/icons/icon-512.png', '/icons/favicon.png'];
 
 self.addEventListener('install', (e) => {
