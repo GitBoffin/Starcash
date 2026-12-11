@@ -10,7 +10,7 @@
 <meta name="application-name" content="SellMyStar">
 <meta name="theme-color" content="#070B16" id="themecolor">
 <script>try{if(localStorage.getItem("sc_theme")==="light")document.documentElement.setAttribute("data-theme","light")}catch(e){}</script>
-<script>try{var m=/^\/p\/([A-Za-z][A-Za-z0-9]{1,23})\/?$/.exec(location.pathname),c=m?m[1]:new URLSearchParams(location.search).get("amb");if(c&&/^[A-Za-z][A-Za-z0-9]{1,23}$/.test(c)){localStorage.setItem("sc_amb",c.toLowerCase());localStorage.removeItem("sc_amb_done")}if(m)history.replaceState(null,"","/"+location.search)}catch(e){}</script>
+<script>try{var m=/^\/p\/([A-Za-z][A-Za-z0-9]{1,23})\/?$/.exec(location.pathname),c=m?m[1]:new URLSearchParams(location.search).get("amb");if(c&&/^[A-Za-z][A-Za-z0-9]{1,23}$/.test(c)){localStorage.setItem("sc_amb",c.toLowerCase());localStorage.removeItem("sc_amb_done");localStorage.removeItem("sc_ref")}if(m)history.replaceState(null,"","/"+location.search)}catch(e){}</script>
 <meta name="mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-capable" content="yes">
 <title>SellMyStar | Your Telegram Marketplace in Naira</title>
@@ -1781,6 +1781,10 @@ html[data-theme=light] .af-reward b{color:#B77A00}
 .af-empty{margin:12px 0 0;font-size:.84rem;color:var(--muted);text-align:center;padding:14px 0}
 .af-hist{margin-top:12px}.af-hist summary{cursor:pointer;font-weight:600;font-size:.86rem}
 @media(max-width:360px){.af-row{grid-template-columns:1fr}.af-facts b{font-size:1rem}}
+.af-levels{display:grid;gap:6px;margin-top:14px}
+.af-levels div{display:grid;grid-template-columns:70px 1fr auto;gap:8px;align-items:center;padding:9px 12px;border-radius:12px;border:1px solid var(--line);background:var(--tint);font-size:.82rem}
+.af-levels span{font-weight:700}.af-levels em{font-style:normal;color:var(--muted)}.af-levels b{font-variant-numeric:tabular-nums}
+.af-levels .on{border-color:var(--gold);background:rgba(255,200,61,.12)}
 :focus-visible{outline:2px solid var(--gold);outline-offset:2px}
 </style>
 
@@ -2109,7 +2113,7 @@ document.querySelectorAll('form[data-kind]').forEach((form) => {
   const getToken = () => accessToken;
   window.__scToken = getToken;
   window.__scUser = () => S.user;
-  try { const r = new URLSearchParams(location.search).get('ref'); if (r && /^[A-Za-z0-9]{6,12}$/.test(r)) localStorage.setItem('sc_ref', r); } catch (e) { /* storage blocked */ }
+  try { const r = new URLSearchParams(location.search).get('ref'); if (r && /^[A-Za-z0-9]{6,12}$/.test(r)) { localStorage.setItem('sc_ref', r); localStorage.removeItem('sc_amb'); localStorage.removeItem('sc_amb_done'); } } catch (e) { /* storage blocked */ }
   try {
     const code = localStorage.getItem('sc_ref');
     if (code) {
@@ -2916,11 +2920,15 @@ document.querySelectorAll('form[data-kind]').forEach((form) => {
   try { const fresh = await api('ambassador_me',{token:token()}); try { sessionStorage.setItem(ck, JSON.stringify(fresh)); } catch(e){} render(fresh); }
   catch(e){ if(cached) return; content.innerHTML = state('clock','Could not load this page',esc(e.message || 'Please try again.'),'<button type="button" class="af-btn sm" id="amb-retry" style="margin:14px auto 0">Try again</button>'); $('amb-retry').onclick = load; }
  }
- function goalCard(t, month, lead){
-  return '<section class="af-card"><h2>Monthly bonus</h2><p>' + lead + '</p><div class="af-goal">' +
-   bar('New sign-ups in ' + month, t.regs, t.users, num) + bar('Stars bought in ' + month, t.starsDone, t.stars, num) + '</div>' +
-   '<div class="af-reward"><span>Reach both targets in one month</span><b>' + money(t.reward).replace('.00','') + '</b></div>' +
-   '<p class="af-sub" style="margin-top:10px">Your 2.87% is paid on every purchase, whether or not you reach the targets.</p></section>';
+ const LEVELS = [{from:1,rate:20},{from:5000,rate:40},{from:10000,rate:80},{from:20000,rate:100},{from:50000,rate:120}];
+ const perStar = k => '₦' + (k / 100).toFixed(2);
+ const levelList = (levels, cur) => '<div class="af-levels">' + levels.map((l, i) => '<div class="' + (i === cur ? 'on' : '') + '"><span>Level ' + (i + 1) + '</span><em>' + (i === 0 ? 'Any Stars' : num(l.from) + '+ Stars') + '</em><b>' + perStar(l.rate) + ' / Star</b></div>').join('') + '</div>';
+ function goalCard(b, month){
+  const now = Math.round((b.kobo || 0) / 100);
+  const nxt = b.next ? '<div class="af-bar"><div class="r"><span>Next: Level ' + (b.next.level + 1) + ' at ' + perStar(b.next.rate) + ' per Star</span><b>' + num(b.stars) + ' / ' + num(b.next.from) + '</b></div><div class="t"><i style="width:' + Math.min(100, Math.round(b.stars / b.next.from * 100)) + '%"></i></div></div><p class="af-sub">' + num(b.next.from - b.stars) + ' more Stars to level up.</p>' : '<p class="af-sub">You are on the top level. Well done.</p>';
+  return '<section class="af-card"><h2>Monthly bonus</h2><p>Paid on all the Stars your people buy in ' + esc(month) + ', after the month ends.</p>' +
+   '<div class="af-reward"><span>' + (b.level >= 0 ? 'Level ' + (b.level + 1) + ' · ' + perStar(b.rate) + ' per Star' : 'No Stars bought yet') + '</span><b>' + money(now).replace('.00','') + '</b></div><div class="af-goal">' + nxt + '</div>' +
+   levelList(b.levels || LEVELS, b.level) + '<p class="af-sub" style="margin-top:10px">This is on top of your 2.87% commission.</p></section>';
  }
  function render(d){
   if(d.status === 'pending'){ content.innerHTML = state('clock','Application received','We review applications within 24 hours. Your dashboard opens here as soon as you are approved.'); return; }
@@ -2931,12 +2939,11 @@ document.querySelectorAll('form[data-kind]').forEach((form) => {
  }
  function landing(){
   const user = (window.__scUser && window.__scUser()) || {};
-  const t = { users:200, stars:20000, reward:25000, regs:0, starsDone:0 };
   content.innerHTML =
    '<section class="af-hero"><span class="af-tag">Affiliate program</span><h1>Earn 2.87% every time your referrals buy Stars</h1><p>Share your personal link. You are paid on every Stars purchase they make, not just the first one.</p>' +
-   '<div class="af-facts"><div><b>2.87%</b><span>on every Stars buy</span></div><div><b>Repeat</b><span>paid on every order</span></div><div><b>₦25,000</b><span>monthly bonus</span></div></div></section>' +
+   '<div class="af-facts"><div><b>2.87%</b><span>on every Stars buy</span></div><div><b>Repeat</b><span>paid on every order</span></div><div><b>Monthly</b><span>bonus for everyone</span></div></div></section>' +
    '<section class="af-card"><h2>How it works</h2><ol class="af-steps"><li><i>1</i><div><b>Apply</b><span>Fill in the short form below.</span></div></li><li><i>2</i><div><b>Get your link</b><span>Once approved, your link looks like ' + esc(location.host) + '/p/yourname.</span></div></li><li><i>3</i><div><b>Get paid</b><span>Commission builds up in your affiliate balance. Move it to your wallet from ₦3,000.</span></div></li></ol></section>' +
-   '<section class="af-card"><h2>Monthly bonus</h2><p>Bring ' + num(t.users) + ' new sign-ups and ' + num(t.stars) + ' Stars of purchases in one month to earn ' + money(t.reward).replace('.00','') + ' on top of your commission.</p></section>' +
+   '<section class="af-card"><h2>Monthly bonus</h2><p>Every month you are paid extra on all the Stars your people buy. The more they buy, the higher your rate per Star.</p>' + levelList(LEVELS, -1) + '</section>' +
    '<section class="af-card"><h2>Apply now</h2><p>It takes a minute.</p><form id="amb-form" class="af-form" novalidate>' +
    '<div class="af-row"><label class="af-f"><span>First name</span><input name="firstName" required autocomplete="given-name" placeholder="John"></label><label class="af-f"><span>Last name</span><input name="lastName" required autocomplete="family-name" placeholder="Doe"></label></div>' +
    '<label class="af-f"><span>Account email</span><input value="' + esc(user.email || '') + '" readonly></label>' +
@@ -2979,7 +2986,7 @@ document.querySelectorAll('form[data-kind]').forEach((form) => {
    '<button id="amb-withdraw" class="af-btn" type="button"' + (Number(x.available) < min ? ' disabled' : '') + '>Move to wallet</button>' +
    '<p class="af-note">' + (Number(x.available) < min ? 'You can move money once you have ' + money(min).replace('.00','') + '. ' : '') + 'Total moved so far: ' + money(x.paid) + '</p><p class="af-msg" id="amb-msg" role="alert" style="margin-top:6px"></p></section>' +
    '<section class="af-card"><h2>Your link</h2><p>Anyone who signs up from this link is yours.</p><div class="af-link"><input id="amb-link" readonly value="' + esc(shown) + '" aria-label="Your affiliate link"><button type="button" class="af-btn sm" id="amb-copy">Copy</button></div><p class="af-sub" style="margin-top:10px">' + num(x.referrals) + (Number(x.referrals) === 1 ? ' person has' : ' people have') + ' joined through it.</p></section>' +
-   goalCard(x.target, x.monthLabel, 'Hit both targets this month to earn the bonus.') +
+   goalCard(x.bonus, x.monthLabel) +
    '<section class="af-card"><h2>Your numbers</h2><div class="af-tiles">' + tile('Today', x.todayStars, x.todayTransactions) + tile('Last 7 days', x.weekStars, x.weekTransactions) + tile(esc(x.monthLabel), x.monthStars, x.monthTransactions) + tile(esc(x.previousMonthLabel), x.previousMonthStars, x.previousMonthTransactions) + '</div>' +
    '<div class="af-tiles"><div class="af-tile"><small>Earned in ' + esc(x.monthLabel) + '</small><b>' + money(x.monthEarned) + '</b></div><div class="af-tile"><small>Earned in total</small><b>' + money(x.lifetimeCommission) + '</b></div></div></section>' +
    '<section class="af-card"><h2>Your people</h2>' + (customers || '<p class="af-empty">No one yet. Share your link to get started.</p>') + '</section>' +
