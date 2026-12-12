@@ -82,6 +82,22 @@
       "destination": "/index.html"
     },
     {
+      "source": "/telegram-stars-faq",
+      "destination": "/telegram-stars-faq.html"
+    },
+    {
+      "source": "/telegram-stars-and-premium-store",
+      "destination": "/telegram-stars-and-premium-store.html"
+    },
+    {
+      "source": "/buy-telegram-stars-with-naira",
+      "destination": "/buy-telegram-stars-with-naira.html"
+    },
+    {
+      "source": "/sell-telegram-stars-for-naira",
+      "destination": "/sell-telegram-stars-for-naira.html"
+    },
+    {
       "source": "/is-sellmystar-legit",
       "destination": "/is-sellmystar-legit.html"
     },
