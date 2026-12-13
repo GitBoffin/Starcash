@@ -82,6 +82,14 @@
       "destination": "/post2post.html"
     },
     {
+      "source": "/cash-out-telegram-stars-nigeria",
+      "destination": "/cash-out-telegram-stars-nigeria.html"
+    },
+    {
+      "source": "/telegram-premium-news-feed-and-translation",
+      "destination": "/telegram-premium-news-feed-and-translation.html"
+    },
+    {
       "source": "/p/:slug",
       "destination": "/index.html"
     },
@@ -146,7 +154,7 @@
       "destination": "/about.html"
     },
     {
-      "source": "/(home|orders|rewards|account|fund|withdraw|notifications|wallet|ambassador|affiliate|support|buy-telegram-stars|sell-telegram-stars|buy-telegram-premium|gift-telegram-stars)",
+      "source": "/(home|orders|price|rewards|account|fund|withdraw|notifications|wallet|ambassador|affiliate|support|buy-telegram-stars|sell-telegram-stars|buy-telegram-premium|gift-telegram-stars)",
       "destination": "/index.html"
     }
   ],
