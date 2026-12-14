@@ -222,6 +222,7 @@ async function telegramUpdate(update, req) {
 const botBtn = (text, data) => ({ text, callback_data: data });
 const BOT_BANNER = '/banner.jpg'; // Main SellMyStar welcome banner (public/banner.jpg).
 const botMenu = (origin) => ({ inline_keyboard: [
+  ...(/^https:\/\//.test(origin || '') ? [[{ text: '📱 Open app', web_app: { url: origin } }, botBtn('📋 Commands', 'm:cmds')]] : [[botBtn('📋 Commands', 'm:cmds')]]),
   [botBtn('⭐ Buy Stars', 'm:bs'), botBtn('💎 Buy Premium', 'm:bp')],
   [botBtn('📊 Star prices', 'm:prices'), botBtn('💱 Sell Stars', 'm:sl')],
   [botBtn('👛 My Wallet', 'm:w'), botBtn('💳 Add money', 'm:fund')],
@@ -369,7 +370,10 @@ async function botWelcome(chat, req, extra = '') {
     '💰 Check live Star prices\n' +
     '👛 Fund and manage your wallet\n' +
     '🎁 Invite friends and earn rewards\n\n' +
-    'Please choose an option below to continue.' + setup;
+    '<b>Two ways to use SellMyStar</b>\n' +
+    '💬 Right here in chat: tap the buttons below, or type / to see every command.\n' +
+    '📱 Open app: the full app inside Telegram, already signed in.\n\n' +
+    'Choose an option below to continue.' + setup;
   if (origin) {
     const r = await tgCall('sendPhoto', { chat_id: chat, photo: origin + BOT_BANNER, caption, parse_mode: 'HTML', reply_markup: botMenu(origin) });
     if (r && r.ok) return r;
@@ -448,17 +452,34 @@ async function botSubmitReview(chat, tgId, st, body) {
 const BOT_COMMANDS = { prices: 'm:prices', buy: 'm:bs', premium: 'm:bp', sell: 'm:sl', wallet: 'm:w', orders: 'm:o', support: 'm:support', rewards: 'm:ref', loyalty: 'm:loy', leaderboard: 'm:lb', reviews: 'm:rev', bulk: 'm:bulk', send: 'm:tf' };
 // How the bot introduces itself in Telegram: the About line, the text above "Start", and the menu beside the message box.
 const BOT_ABOUT = 'Buy, sell and gift Telegram Stars and Premium in Naira. Fast delivery and clear prices.';
-const BOT_DESCRIPTION = 'SellMyStar: Your Digital Marketplace.\n\nBuy, sell and gift Telegram Stars and Telegram Premium in Nigerian Naira. Pay by bank transfer or card, receive your order quickly and track every step.\n\nSell your Stars and receive Naira in your bank account.\n\nPress Start to open the menu.';
+const BOT_DESCRIPTION = 'SellMyStar: Your Digital Marketplace.\n\nBuy, sell and gift Telegram Stars and Telegram Premium in Nigerian Naira. Pay by bank transfer or card, receive your order quickly and track every step.\n\nSell your Stars and receive Naira in your bank account.\n\nUse the bot right here in chat, or open the app for the full experience.\n\nPress Start to begin.';
 const BOT_COMMAND_LIST = [
   { command: 'start', description: 'Open the main menu' }, { command: 'prices', description: 'Check Star prices' }, { command: 'buy', description: 'Buy Telegram Stars' }, { command: 'premium', description: 'Buy Telegram Premium' },
   { command: 'sell', description: 'Sell your Stars for Naira' }, { command: 'wallet', description: 'View your wallet balance' }, { command: 'orders', description: 'See your recent orders' },
-  { command: 'rewards', description: 'Invite friends and earn rewards' }, { command: 'loyalty', description: 'Your level and points' }, { command: 'leaderboard', description: 'Top referrers this month' }, { command: 'reviews', description: 'Read and write reviews' }, { command: 'send', description: 'Send money to another wallet' }, { command: 'bulk', description: 'Send Stars to many people' }, { command: 'support', description: 'Contact support' }, { command: 'cancel', description: 'Cancel what you are doing' },
+  { command: 'rewards', description: 'Invite friends and earn rewards' }, { command: 'loyalty', description: 'Your level and points' }, { command: 'leaderboard', description: 'Top referrers this month' }, { command: 'reviews', description: 'Read and write reviews' }, { command: 'send', description: 'Send money to another wallet' }, { command: 'bulk', description: 'Send Stars to many people' }, { command: 'support', description: 'Contact support' }, { command: 'commands', description: 'See all commands' }, { command: 'cancel', description: 'Cancel what you are doing' },
 ];
+
+// Every command in one place, so nobody has to guess what the bot can do.
+function botCommandsText() {
+  return '<b>Commands</b>\n' + BOT_BAR_LINE + '\nType any of these in the chat. You can also type <b>/</b> to see them as suggestions, or use the Menu button next to the message box.\n\n' +
+    BOT_COMMAND_LIST.map((c) => '/' + c.command + ' ' + botEsc(c.description)).join('\n') +
+    '\n' + BOT_BAR_LINE + '\nPrefer a full screen? Tap <b>Open app</b>.';
+}
+const BOT_BAR_LINE = '━━━━━━━━━━━━━━━━';
+const botCommands = (chat, origin) => botSay(chat, botCommandsText(), { inline_keyboard: [
+  ...(/^https:\/\//.test(origin || '') ? [[{ text: '📱 Open app', web_app: { url: origin } }]] : []),
+  [botBtn('Back to menu', 'm:home')],
+] });
+// The blue button beside the message box: the command list by default, or "Open app" when BOT_MENU_BUTTON is set to app.
+const botMenuButton = (appUrl) => (String(env('BOT_MENU_BUTTON')).toLowerCase() === 'app'
+  ? { type: 'web_app', text: 'Open app', web_app: { url: appUrl } }
+  : { type: 'commands' });
 
 async function botMessage(msg, req) {
   const chat = msg.chat.id, text = String(msg.text || '').trim().slice(0, 200);
   if (/^\/(start|menu|help)\b/i.test(text)) { await botClear(chat); return botWelcome(chat, req); }
   if (/^\/cancel\b/i.test(text)) { await botClear(chat); return botWelcome(chat, req, 'Cancelled.'); }
+  if (/^\/commands\b/i.test(text)) { await botClear(chat); return botCommands(chat, siteOrigin(req)); }
   const cmd = /^\/([a-z]+)(@\w+)?\b/i.exec(text);
   if (cmd && BOT_COMMANDS[cmd[1].toLowerCase()]) {
     await botClear(chat);
@@ -771,6 +792,7 @@ async function botCallback(cq, req) {
     }
     if (data === 'm:prices') return botPriceList(chat, origin);
     if (data === 'm:home') return botWelcome(chat, req);
+    if (data === 'm:cmds') return botCommands(chat, siteOrigin(req));
     if (data === 'm:fund') {
       const session = await botSession(tgId); if (!session) return botSay(chat, '<b>Fund wallet</b>\nWe could not prepare your Telegram wallet just now. Please try again in a moment.', { inline_keyboard: [[botBtn('Main menu', 'm:home')]] });
       await botSet(chat, { step: 'fund_amount' });
@@ -2344,6 +2366,30 @@ async function authCreate(user) {
 }
 
 // Checks the data the Telegram widget gave us. Returns the cleaned data (id, username, first_name...) or throws.
+// Telegram Mini App: when the site is opened from the bot's "Open app" button, Telegram gives the page a signed string (initData).
+// It is checked exactly as Telegram documents: secret = HMAC-SHA256("WebAppData", bot token), then HMAC-SHA256 of the sorted fields.
+function telegramMiniAppVerified(initData) {
+  if (!telegramOn()) throw new UserError('Telegram is not available yet.', 503);
+  const raw = typeof initData === 'string' ? initData : '';
+  if (!raw || raw.length > 4096) throw new UserError('We could not verify your Telegram sign-in. Please try again.', 400);
+  const params = new URLSearchParams(raw);
+  const hash = params.get('hash') || '';
+  if (!/^[a-f0-9]{64}$/.test(hash)) throw new UserError('We could not verify your Telegram sign-in. Please try again.', 401);
+  const fields = [];
+  for (const [k, v] of params) if (k !== 'hash') fields.push(k + '=' + v);
+  fields.sort();
+  const secret = crypto.createHmac('sha256', 'WebAppData').update(env('TELEGRAM_BOT_TOKEN')).digest();
+  const expected = crypto.createHmac('sha256', secret).update(fields.join('\n')).digest('hex');
+  const a = Buffer.from(hash), b = Buffer.from(expected);
+  if (a.length !== b.length || !crypto.timingSafeEqual(a, b)) throw new UserError('We could not verify your Telegram sign-in. Please try again.', 401);
+  const age = Date.now() / 1000 - Number(params.get('auth_date'));
+  if (!(age > -60 && age < 86400)) throw new UserError('That Telegram sign-in has expired. Please close and reopen the app.', 401);
+  let u = null;
+  try { u = JSON.parse(params.get('user') || ''); } catch (e) { /* handled below */ }
+  if (!u || typeof u !== 'object' || !/^\d{1,15}$/.test(String(u.id))) throw new UserError('We could not verify your Telegram sign-in. Please try again.', 401);
+  return { id: String(u.id), first_name: text(u.first_name, 64), last_name: text(u.last_name, 64), username: text(u.username, 40), photo_url: typeof u.photo_url === 'string' ? u.photo_url : '' };
+}
+
 function telegramVerified(input) {
   if (!telegramOn()) throw new UserError('Telegram is not available yet.', 503);
   const u = input.user && typeof input.user === 'object' ? input.user : {};
@@ -2392,7 +2438,7 @@ async function authSessionFor(userId) {
 async function telegramLogin(req, input) {
   if (!telegramOn()) throw new UserError('Telegram sign-in is not available yet.', 503);
   await limit(req, 'tg_login', 20, 600);
-  const data = telegramVerified(input);
+  const data = input && typeof input.initData === 'string' && input.initData ? telegramMiniAppVerified(input.initData) : telegramVerified(input);
   const id = data.id;
   // A Telegram that was linked to a normal account signs in to that same account.
   const linked = await linkOf('telegram_id', id).catch((e) => { console.error('Telegram link lookup failed (was telegram-link-migration.sql run?):', e.message); return null; });
@@ -4998,7 +5044,7 @@ async function handle(req, res, input) {
       tgCall('setMyCommands', { commands: BOT_COMMAND_LIST }),
       tgCall('setMyDescription', { description: BOT_DESCRIPTION }),
       tgCall('setMyShortDescription', { short_description: BOT_ABOUT }),
-      tgCall('setChatMenuButton', { menu_button: { type: 'commands' } }),
+      tgCall('setChatMenuButton', { menu_button: botMenuButton(String(env('SITE_URL') || 'https://' + host).replace(/\/+$/, '')) }),
     ]);
     const parts = ['command menu', 'description', 'About text', 'menu button'];
     const bad = parts.filter((n, i) => !(profile[i] && profile[i].ok));
