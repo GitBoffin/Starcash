@@ -13,6 +13,10 @@
       "maxDuration": 120,
       "memory": 1024
     },
+    "api/nowpayments.js": {
+      "maxDuration": 120,
+      "memory": 1024
+    },
     "api/paystack.js": {
       "maxDuration": 120,
       "memory": 1024
