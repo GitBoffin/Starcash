@@ -85,6 +85,7 @@
     }
   ],
   "rewrites": [
+    { "source": "/giveaway", "destination": "/giveaway.html" },
     {
       "source": "/blog",
       "destination": "/blog/index.html"
