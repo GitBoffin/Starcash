@@ -85,7 +85,6 @@
     }
   ],
   "rewrites": [
-    { "source": "/giveaway", "destination": "/giveaway.html" },
     {
       "source": "/blog",
       "destination": "/blog/index.html"
@@ -199,7 +198,7 @@
       "destination": "/about.html"
     },
     {
-      "source": "/(home|orders|price|rewards|account|fund|withdraw|notifications|wallet|ambassador|affiliate|support|buy-telegram-stars|sell-telegram-stars|buy-telegram-premium|gift-telegram-stars)",
+      "source": "/(home|orders|price|rewards|account|fund|withdraw|notifications|wallet|ambassador|affiliate|giveaway|support|buy-telegram-stars|sell-telegram-stars|buy-telegram-premium|gift-telegram-stars)",
       "destination": "/index.html"
     }
   ],
