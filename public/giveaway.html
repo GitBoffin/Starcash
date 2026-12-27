@@ -1,0 +1,39 @@
+<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Star giveaway | SellMyStar</title>
+<style>:root{--bg:#070c1a;--card:#111a33;--ink:#f2f5fc;--mut:#95a3c4;--line:#26304d}@media(prefers-color-scheme:light){:root{--bg:#f4f5f8;--card:#fff;--ink:#0f1b33;--mut:#5d6a86;--line:#e2e5ee}}
+body{margin:0;background:var(--bg);color:var(--ink);font:15px/1.5 system-ui,sans-serif}main{max-width:460px;margin:auto;padding:16px}a{color:inherit}
+section{background:var(--card);border:1px solid var(--line);border-radius:22px;padding:18px;margin:12px 0}h1{font-size:1.4rem;margin:8px 0}p{color:var(--mut)}
+input{width:100%;box-sizing:border-box;margin:4px 0 12px;padding:12px;border-radius:12px;border:1px solid var(--line);background:var(--bg);color:var(--ink);font-size:16px}
+button{width:100%;padding:14px;margin-top:6px;border:0;border-radius:14px;background:#ffc93c;color:#1c1503;font-weight:800;font-size:1rem}ul{padding-left:20px}[hidden]{display:none}</style></head>
+<body><main><a href="/">&larr; SellMyStar</a><h1 id="h">Star giveaway</h1><p id="msg" role="status"></p><div id="box"></div>
+<section id="form" hidden><b>New giveaway</b><br><br>
+<label>Name<input id="title" maxlength="60" placeholder="My community giveaway"></label>
+<label>Total Stars<input id="total" type="number" value="3000"></label>
+<label>Number of claims (each gets at least 50)<input id="claims" type="number" value="30"></label>
+<label>Times one account can claim<input id="per" type="number" value="1" min="1" max="10"></label>
+<button id="make">See price</button></section></main>
+<script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.45.4/dist/umd/supabase.min.js"></script><script src="https://telegram.org/js/telegram-widget.js?22"></script>
+<script>
+const $=(i)=>document.getElementById(i),code=new URLSearchParams(location.search).get('code');
+let token='',cfg={},quoted='';
+const say=(t)=>{$('msg').textContent=t};
+async function api(action,data){const r=await fetch('/api/shop',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({action,...data})});const j=await r.json().catch(()=>({}));if(!r.ok)throw new Error(j.error||j.message||'Something went wrong.');return j}
+const el=(tag,text)=>{const e=document.createElement(tag);e.textContent=text||'';return e};
+const act=(label,fn)=>{const b=el('button',label);b.onclick=async()=>{b.disabled=true;try{await fn(b)}catch(e){say(e.message)}b.disabled=false};return b};
+function card(g){const s=el('section'),left=g.slots-g.claims.length,done=left<=0;
+s.append(el('b',g.title||'Star giveaway'),el('p',g.each+' Stars each · '+g.claims.length+' of '+g.slots+' claimed · '+(done?'All claimed':g.status==='open'?left+' left':'Ended')+' · up to '+g.perAccount+' per account'));
+const u=el('ul');g.claims.forEach((c)=>u.append(el('li','@'+c.username.replace(/^@/,'')+' · '+c.stars+' Stars')));s.append(u);return s}
+async function claimPage(){const g=await api('giveaway_view',{code}),s=card(g);$('h').textContent=g.title||'Star giveaway';$('box').replaceChildren(s);
+if(g.status==='open'&&g.claims.length<g.slots)s.append(act('Claim with Telegram',()=>new Promise((ok,no)=>Telegram.Login.auth({bot_id:Number(cfg.telegramBotId),request_access:'write'},(user)=>{if(!user)return no(new Error('Telegram sign-in was cancelled.'));api('giveaway_claim',{code,user}).then(async(r)=>{await claimPage();say(r.message);ok()},no)}))))}
+async function minePage(){const {list}=await api('giveaway_mine',{token});$('box').replaceChildren(...list.map((g)=>{const s=card(g),link=location.origin+'/giveaway?code='+g.code;
+s.append(act('Copy share link',async()=>{await navigator.clipboard.writeText(link);say('Link copied: '+link)}));
+if(g.status==='open'&&g.claims.length<g.slots)s.append(act('End and refund unclaimed',async(b)=>{if(b.dataset.sure){const r=await api('giveaway_end',{token,code:g.code});await minePage();say(r.message)}else{b.dataset.sure=1;b.textContent='Tap again to end'}}));return s}))}
+const form=()=>({token,title:$('title').value,total:Number($('total').value),claims:Number($('claims').value),perAccount:Number($('per').value)});
+$('form').oninput=()=>{quoted='';$('make').textContent='See price'};
+$('make').onclick=async()=>{const b=$('make');b.disabled=true;try{const f=form(),key=JSON.stringify(f);
+if(quoted!==key){const r=await api('giveaway_create',{...f,preview:true});quoted=key;b.textContent='Pay ₦'+(r.price/100).toLocaleString('en-NG')+' from wallet';say(r.each+' Stars per claim.')}
+else{quoted='';await api('giveaway_create',f);b.textContent='See price';await minePage();say('Giveaway created. Copy the link and share it.')}}catch(e){say(e.message)}b.disabled=false};
+(async()=>{try{cfg=await api('config');if(code)return await claimPage();
+const sb=window.supabase.createClient('https://dqkgwelqtybwhyfwywvt.supabase.co','sb_publishable_1BgStNnDnD7j5Hbu1TniGQ_TgeiqwL5');
+const {data}=await sb.auth.getSession();if(!data.session){say('Sign in on the Account page to create a giveaway.');const a=el('a','Go to sign in');a.href='/account';$('box').append(a);return}
+token=data.session.access_token;$('form').hidden=false;await minePage()}catch(e){say(e.message)}})();
+</script></body></html>
