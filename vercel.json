@@ -207,6 +207,10 @@
     }
   ],
   "redirects": [
+    { "source": "/sell-telegram-stars-for-naira", "destination": "/sell-telegram-stars-nigeria", "permanent": true },
+    { "source": "/cash-out-telegram-stars-nigeria", "destination": "/sell-telegram-stars-nigeria", "permanent": true },
+    { "source": "/how-to-sell-telegram-stars", "destination": "/sell-telegram-stars-nigeria", "permanent": true },
+    { "source": "/where-to-sell-telegram-stars", "destination": "/sell-telegram-stars-nigeria", "permanent": true },
     {
       "source": "/buy",
       "destination": "/buy-telegram-stars",
